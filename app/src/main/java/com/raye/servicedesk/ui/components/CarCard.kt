@@ -27,7 +27,6 @@ import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -338,14 +337,14 @@ private fun HeroCarCard(
                     Surface(
                         modifier = Modifier.align(Alignment.TopEnd),
                         shape = RoundedCornerShape(8.dp),
-                        color = Color.Black.copy(alpha = 0.45f)
+                        color = Color.Black.copy(alpha = 0.78f)
                     ) {
                         Text(
                             text = "Sample",
                             color = Color.White,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                         )
                     }
                 }
@@ -435,8 +434,7 @@ private fun HeroCarCard(
                             if (action.isPrimary) {
                                 Button(
                                     onClick = { onPerformAction(action) },
-                                    shape = RoundedCornerShape(12.dp),
-                                    contentPadding = ButtonDefaults.ButtonWithIconContentPadding
+                                    shape = RoundedCornerShape(12.dp)
                                 ) {
                                     Text(
                                         text = action.label,

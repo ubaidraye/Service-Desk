@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
@@ -65,6 +66,7 @@ fun NumberPlateBadge(
                 modifier = Modifier
                     .width(size.stripWidth.dp)
                     .fillMaxHeight()
+                    .clipToBounds()
                     .background(stripColor),
                 contentAlignment = Alignment.Center
             ) {
@@ -75,6 +77,7 @@ fun NumberPlateBadge(
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 0.2.sp,
                     maxLines = 1,
+                    softWrap = false,
                     modifier = Modifier.rotate(-90f)
                 )
             }

@@ -14,6 +14,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -38,15 +40,21 @@ fun JobTypeBadge(
     modifier: Modifier = Modifier
 ) {
     val tint = Color(type.colorHex)
+    val isDarkSurface = MaterialTheme.colorScheme.surface.luminance() < 0.4f
+    val textColor = if (isDarkSurface) {
+        lerp(tint, Color.White, 0.42f)
+    } else {
+        lerp(tint, Color.Black, 0.28f)
+    }
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(8.dp),
-        color = tint.copy(alpha = 0.12f),
-        border = BorderStroke(1.dp, tint.copy(alpha = 0.42f))
+        color = tint.copy(alpha = if (isDarkSurface) 0.22f else 0.12f),
+        border = BorderStroke(1.dp, tint.copy(alpha = 0.45f))
     ) {
         Text(
             text = type.label,
-            color = tint,
+            color = textColor,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
