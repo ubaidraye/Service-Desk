@@ -11,13 +11,17 @@ import com.raye.servicedesk.domain.model.CardDensity
 import com.raye.servicedesk.domain.model.ThemeMode
 import com.raye.servicedesk.domain.model.ThemePreset
 import com.raye.servicedesk.domain.repository.PreferencesRepository
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import javax.inject.Inject
+import javax.inject.Singleton
 
 private val Context.serviceDeskDataStore by preferencesDataStore(name = "service_desk_prefs")
 
-class DataStorePreferencesRepository(
-    private val context: Context
+@Singleton
+class DataStorePreferencesRepository @Inject constructor(
+    @param:ApplicationContext private val context: Context
 ) : PreferencesRepository {
 
     private object Keys {

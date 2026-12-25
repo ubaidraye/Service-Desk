@@ -7,8 +7,11 @@ import com.raye.servicedesk.domain.model.ServiceCar
 import com.raye.servicedesk.domain.repository.CarRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import javax.inject.Inject
+import javax.inject.Singleton
 
-class RoomCarRepository(
+@Singleton
+class RoomCarRepository @Inject constructor(
     private val dao: CarDao
 ) : CarRepository {
     override val cars: Flow<List<ServiceCar>> = dao.observeAll().map { entities ->

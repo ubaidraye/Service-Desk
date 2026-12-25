@@ -1,9 +1,7 @@
 package com.raye.servicedesk.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.raye.servicedesk.di.AppContainer
 import com.raye.servicedesk.domain.model.AdditionalWork
 import com.raye.servicedesk.domain.model.AdditionalWorkStatus
 import com.raye.servicedesk.domain.model.BackupPayload
@@ -26,6 +24,12 @@ import com.raye.servicedesk.domain.model.WaitFilter
 import com.raye.servicedesk.domain.model.WorkflowStep
 import com.raye.servicedesk.domain.model.WorkflowSteps
 import com.raye.servicedesk.domain.model.WorkshopPlace
+import com.raye.servicedesk.domain.repository.CarRepository
+import com.raye.servicedesk.domain.repository.PreferencesRepository
+import com.raye.servicedesk.domain.usecase.ComputeWorkshopStatsUseCase
+import com.raye.servicedesk.domain.usecase.CsvImportExportUseCase
+import com.raye.servicedesk.domain.usecase.FilterAndSortCarsUseCase
+import com.raye.servicedesk.domain.usecase.FormatCustomerMessageUseCase
 import com.raye.servicedesk.domain.usecase.WorkflowEngine
 import com.raye.servicedesk.domain.util.TimeFormatter
 import com.raye.servicedesk.ui.state.ActiveFilterChip
@@ -34,6 +38,8 @@ import com.raye.servicedesk.ui.state.AddCarWizardState
 import com.raye.servicedesk.ui.state.FilterChipKind
 import com.raye.servicedesk.ui.state.ServiceDeskUiState
 import com.raye.servicedesk.ui.state.ToastMessage
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -45,16 +51,15 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import java.util.UUID
 
-class ServiceDeskViewModel(
-    container: AppContainer
+@HiltViewModel
+class ServiceDeskViewModel @Inject constructor(
+    private val carRepository: CarRepository,
+    private val prefsRepository: PreferencesRepository,
+    private val filterAndSortUseCase: FilterAndSortCarsUseCase,
+    private val statsUseCase: ComputeWorkshopStatsUseCase,
+    private val csvUseCase: CsvImportExportUseCase,
+    private val messageUseCase: FormatCustomerMessageUseCase
 ) : ViewModel() {
-
-    private val carRepository = container.carRepository
-    private val prefsRepository = container.preferencesRepository
-    private val filterAndSortUseCase = container.filterAndSortCarsUseCase
-    private val statsUseCase = container.computeWorkshopStatsUseCase
-    private val csvUseCase = container.csvImportExportUseCase
-    private val messageUseCase = container.formatCustomerMessageUseCase
 
     private val backupJson = Json {
         prettyPrint = true
@@ -601,11 +606,4 @@ class ServiceDeskViewModel(
         val sheet: ActiveSheet,
         val toast: ToastMessage?
     )
-
-    class Factory(private val container: AppContainer) : ViewModelProvider.Factory {
-        @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return ServiceDeskViewModel(container) as T
-        }
-    }
 }

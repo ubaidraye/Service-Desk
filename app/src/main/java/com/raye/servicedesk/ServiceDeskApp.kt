@@ -1,14 +1,7 @@
 package com.raye.servicedesk
 
 import android.app.Application
-import com.raye.servicedesk.di.AppContainer
+import dagger.hilt.android.HiltAndroidApp
 
-class ServiceDeskApp : Application() {
-    lateinit var container: AppContainer
-        private set
-
-    override fun onCreate() {
-        super.onCreate()
-        container = AppContainer(this)
-    }
-}
+@HiltAndroidApp
+class ServiceDeskApp : Application()
