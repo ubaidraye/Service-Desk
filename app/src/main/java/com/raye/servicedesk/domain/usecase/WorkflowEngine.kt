@@ -39,7 +39,7 @@ object WorkflowEngine {
         if (p.isEmpty()) return false
         return Regex("^[A-Z]{2}\\d?$").matches(p) ||
             Regex("^[A-Z]{2}\\d{2}[A-Z]{2}\\d{0,3}$").matches(p) ||
-            Regex("^\\d").matches(p)
+            p.first().isDigit()
     }
 
     fun stepLabel(car: ServiceCar, step: WorkflowStep): String = when (step) {
