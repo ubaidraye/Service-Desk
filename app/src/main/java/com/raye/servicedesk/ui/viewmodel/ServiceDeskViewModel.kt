@@ -48,6 +48,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import java.util.UUID
 
@@ -76,6 +78,7 @@ class ServiceDeskViewModel @Inject constructor(
 
     private var undoSnapshot: List<ServiceCar>? = null
     private var toastCounter = 0L
+    private val carMutationMutex = Mutex()
 
     private val localControls = combine(
         searchQuery,
@@ -240,44 +243,48 @@ class ServiceDeskViewModel @Inject constructor(
         val plate = WorkflowEngine.normalizePlate(w.plateInput)
         if (plate.isEmpty()) return
         viewModelScope.launch {
-            val all = snapshotAndGet()
-            val now = System.currentTimeMillis()
-            val today = TimeFormatter.todayKey(now)
-            val vid = WorkflowEngine.nextVisitId(all, today)
-            val car = ServiceCar(
-                id = UUID.randomUUID().toString(),
-                visitId = vid,
-                plate = plate,
-                entryDate = today,
-                timeIn = now,
-                type = JobType.PAID,
-                customerType = w.customerType ?: CustomerType.WALK_IN,
-                customerName = w.customerName.trim(),
-                phone = w.phone.trim(),
-                model = w.model.trim(),
-                colour = w.colour.trim(),
-                place = WorkshopPlace.G,
-                steps = WorkflowSteps(inv = now),
-                updatedAt = now,
-                placeChangedAt = now,
-                locationHistory = listOf(PlaceMove(WorkshopPlace.G, now))
-            )
-            carRepository.upsert(car)
-            searchQuery.value = ""
-            activeSheet.value = ActiveSheet.None
-            prefsRepository.setActiveTab(BoardSection.NEEDS_ME)
-            showToast("${WorkflowEngine.formatPlate(plate)} added · $vid")
+            carMutationMutex.withLock {
+                val all = snapshotAndGet()
+                val now = System.currentTimeMillis()
+                val today = TimeFormatter.todayKey(now)
+                val vid = WorkflowEngine.nextVisitId(all, today)
+                val car = ServiceCar(
+                    id = UUID.randomUUID().toString(),
+                    visitId = vid,
+                    plate = plate,
+                    entryDate = today,
+                    timeIn = now,
+                    type = JobType.PAID,
+                    customerType = w.customerType ?: CustomerType.WALK_IN,
+                    customerName = w.customerName.trim(),
+                    phone = w.phone.trim(),
+                    model = w.model.trim(),
+                    colour = w.colour.trim(),
+                    place = WorkshopPlace.G,
+                    steps = WorkflowSteps(inv = now),
+                    updatedAt = now,
+                    placeChangedAt = now,
+                    locationHistory = listOf(PlaceMove(WorkshopPlace.G, now))
+                )
+                carRepository.upsert(car)
+                searchQuery.value = ""
+                activeSheet.value = ActiveSheet.None
+                prefsRepository.setActiveTab(BoardSection.NEEDS_ME)
+                showToast("${WorkflowEngine.formatPlate(plate)} added · $vid")
+            }
         }
     }
 
     // ---------- Car Actions & Workflow ----------
     fun performAction(carId: String, action: CarAction) {
         viewModelScope.launch {
-            val all = snapshotAndGet()
-            val target = all.firstOrNull { it.id == carId } ?: return@launch
-            val (updated, msg) = WorkflowEngine.applyAction(target, action)
-            carRepository.upsert(updated)
-            showToast(msg)
+            carMutationMutex.withLock {
+                val all = snapshotAndGet()
+                val target = all.firstOrNull { it.id == carId } ?: return@withLock
+                val (updated, msg) = WorkflowEngine.applyAction(target, action)
+                carRepository.upsert(updated)
+                showToast(msg)
+            }
         }
     }
 
@@ -298,20 +305,24 @@ class ServiceDeskViewModel @Inject constructor(
 
     fun moveCarPlace(carId: String, place: WorkshopPlace, closeQuickPlace: Boolean = false) {
         viewModelScope.launch {
-            val all = snapshotAndGet()
-            val target = all.firstOrNull { it.id == carId } ?: return@launch
-            val (updated, msg) = WorkflowEngine.movePlace(target, place)
-            carRepository.upsert(updated)
-            if (closeQuickPlace) activeSheet.value = ActiveSheet.None
-            showToast(msg)
+            carMutationMutex.withLock {
+                val all = snapshotAndGet()
+                val target = all.firstOrNull { it.id == carId } ?: return@withLock
+                val (updated, msg) = WorkflowEngine.movePlace(target, place)
+                carRepository.upsert(updated)
+                if (closeQuickPlace) activeSheet.value = ActiveSheet.None
+                showToast(msg)
+            }
         }
     }
 
     fun updateCar(carId: String, recordUndo: Boolean = false, transform: (ServiceCar) -> ServiceCar) {
         viewModelScope.launch {
-            val all = if (recordUndo) snapshotAndGet() else carRepository.getAllCars()
-            val target = all.firstOrNull { it.id == carId } ?: return@launch
-            carRepository.upsert(transform(target))
+            carMutationMutex.withLock {
+                val all = if (recordUndo) snapshotAndGet() else carRepository.getAllCars()
+                val target = all.firstOrNull { it.id == carId } ?: return@withLock
+                carRepository.upsert(transform(target))
+            }
         }
     }
 
@@ -334,23 +345,25 @@ class ServiceDeskViewModel @Inject constructor(
         val trimmed = what.trim()
         if (trimmed.isEmpty()) return
         viewModelScope.launch {
-            val all = snapshotAndGet()
-            val target = all.firstOrNull { it.id == carId } ?: return@launch
-            val now = System.currentTimeMillis()
-            val item = AdditionalWork(
-                id = UUID.randomUUID().toString(),
-                what = trimmed,
-                status = AdditionalWorkStatus.FOUND,
-                updatedAt = now,
-                estimatedCost = estimatedCost
-            )
-            carRepository.upsert(
-                target.copy(
-                    additionalWork = target.additionalWork + item,
-                    updatedAt = now
+            carMutationMutex.withLock {
+                val all = snapshotAndGet()
+                val target = all.firstOrNull { it.id == carId } ?: return@withLock
+                val now = System.currentTimeMillis()
+                val item = AdditionalWork(
+                    id = UUID.randomUUID().toString(),
+                    what = trimmed,
+                    status = AdditionalWorkStatus.FOUND,
+                    updatedAt = now,
+                    estimatedCost = estimatedCost
                 )
-            )
-            showToast("${WorkflowEngine.formatPlate(target.plate)} · $trimmed added — call customer")
+                carRepository.upsert(
+                    target.copy(
+                        additionalWork = target.additionalWork + item,
+                        updatedAt = now
+                    )
+                )
+                showToast("${WorkflowEngine.formatPlate(target.plate)} · $trimmed added — call customer")
+            }
         }
     }
 
@@ -360,46 +373,54 @@ class ServiceDeskViewModel @Inject constructor(
 
     fun removeAdditionalWork(carId: String, itemId: String) {
         viewModelScope.launch {
-            val all = snapshotAndGet()
-            val target = all.firstOrNull { it.id == carId } ?: return@launch
-            carRepository.upsert(
-                target.copy(
-                    additionalWork = target.additionalWork.filterNot { it.id == itemId },
-                    updatedAt = System.currentTimeMillis()
+            carMutationMutex.withLock {
+                val all = snapshotAndGet()
+                val target = all.firstOrNull { it.id == carId } ?: return@withLock
+                carRepository.upsert(
+                    target.copy(
+                        additionalWork = target.additionalWork.filterNot { it.id == itemId },
+                        updatedAt = System.currentTimeMillis()
+                    )
                 )
-            )
-            showToast("Additional work removed")
+                showToast("Additional work removed")
+            }
         }
     }
 
     fun deleteCar(carId: String) {
         viewModelScope.launch {
-            val all = snapshotAndGet()
-            val target = all.firstOrNull { it.id == carId } ?: return@launch
-            carRepository.deleteById(carId)
-            activeSheet.value = ActiveSheet.None
-            showToast("${WorkflowEngine.formatPlate(target.plate)} removed")
+            carMutationMutex.withLock {
+                val all = snapshotAndGet()
+                val target = all.firstOrNull { it.id == carId } ?: return@withLock
+                carRepository.deleteById(carId)
+                activeSheet.value = ActiveSheet.None
+                showToast("${WorkflowEngine.formatPlate(target.plate)} removed")
+            }
         }
     }
 
     fun markAllAccountsGiven() {
         viewModelScope.launch {
-            val all = snapshotAndGet()
-            val pending = all.filter { it.isDelivered && it.steps.acc == null }
-            if (pending.isEmpty()) return@launch
-            val now = System.currentTimeMillis()
-            val updated = pending.map { it.copy(steps = it.steps.copy(acc = now), updatedAt = now) }
-            carRepository.upsertAll(updated)
-            val word = if (updated.size == 1) "copy" else "copies"
-            showToast("${updated.size} $word marked given to accounts")
+            carMutationMutex.withLock {
+                val all = snapshotAndGet()
+                val pending = all.filter { it.isDelivered && it.steps.acc == null }
+                if (pending.isEmpty()) return@withLock
+                val now = System.currentTimeMillis()
+                val updated = pending.map { it.copy(steps = it.steps.copy(acc = now), updatedAt = now) }
+                carRepository.upsertAll(updated)
+                val word = if (updated.size == 1) "copy" else "copies"
+                showToast("${updated.size} $word marked given to accounts")
+            }
         }
     }
 
     fun clearSamples() {
         viewModelScope.launch {
-            snapshotAndGet()
-            carRepository.clearSamples()
-            showToast("Sample cars cleared")
+            carMutationMutex.withLock {
+                snapshotAndGet()
+                carRepository.clearSamples()
+                showToast("Sample cars cleared")
+            }
         }
     }
 
@@ -408,7 +429,9 @@ class ServiceDeskViewModel @Inject constructor(
         undoSnapshot = null
         toast.value = null
         viewModelScope.launch {
-            carRepository.replaceAll(snap)
+            carMutationMutex.withLock {
+                carRepository.replaceAll(snap)
+            }
         }
     }
 
@@ -508,14 +531,16 @@ class ServiceDeskViewModel @Inject constructor(
 
     fun restoreFromBackupJson(rawJson: String) {
         viewModelScope.launch {
-            runCatching {
-                val payload = backupJson.decodeFromString<BackupPayload>(rawJson.trim())
-                snapshotAndGet()
-                carRepository.replaceAll(payload.cars)
-                showToast("Restored ${payload.cars.size} cars")
-            }.onFailure {
-                // Also support raw v2 HTML backup format: {"cars": [...]}
-                showToast("Paste a valid Service Desk backup JSON first", canUndo = false)
+            carMutationMutex.withLock {
+                runCatching {
+                    val payload = backupJson.decodeFromString<BackupPayload>(rawJson.trim())
+                    snapshotAndGet()
+                    carRepository.replaceAll(payload.cars)
+                    showToast("Restored ${payload.cars.size} cars")
+                }.onFailure {
+                    // Also support raw v2 HTML backup format: {"cars": [...]}
+                    showToast("Paste a valid Service Desk backup JSON first", canUndo = false)
+                }
             }
         }
     }
@@ -528,14 +553,16 @@ class ServiceDeskViewModel @Inject constructor(
             return
         }
         viewModelScope.launch {
-            val all = snapshotAndGet()
-            val result = csvUseCase.importFromCsv(rawCsv, all, onlyOpen)
-            if (result.error == null) {
-                carRepository.replaceAll(result.cars)
-                activeSheet.value = ActiveSheet.CsvImport(result.summaryMessage)
-                showToast(result.summaryMessage.substringBefore('.'))
-            } else {
-                activeSheet.value = ActiveSheet.CsvImport(result.error)
+            carMutationMutex.withLock {
+                val all = snapshotAndGet()
+                val result = csvUseCase.importFromCsv(rawCsv, all, onlyOpen)
+                if (result.error == null) {
+                    carRepository.replaceAll(result.cars)
+                    activeSheet.value = ActiveSheet.CsvImport(result.summaryMessage)
+                    showToast(result.summaryMessage.substringBefore('.'))
+                } else {
+                    activeSheet.value = ActiveSheet.CsvImport(result.error)
+                }
             }
         }
     }

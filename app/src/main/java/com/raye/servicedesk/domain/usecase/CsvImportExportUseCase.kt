@@ -153,6 +153,9 @@ class CsvImportExportUseCase {
         val delCol = col("delivered done", "delivery done")
         val placeCol = col("current place")
         val movesCol = col("place moves")
+        val estAmtCol = col("estimated inr", "estimate inr", "estimate", "estimated amount")
+        val finalAmtCol = col("final inr", "final bill", "final amount", "bill inr")
+        val payModeCol = col("payment mode", "payment")
         val noteCol = col("note")
 
         val working = existingCars.toMutableList()
@@ -247,6 +250,13 @@ class CsvImportExportUseCase {
                 CustomerType.PND
             } else CustomerType.WALK_IN
 
+            val estAmt = cell(estAmtCol).filter { it.isDigit() || it == '.' }.toDoubleOrNull()
+            val finalAmt = cell(finalAmtCol).filter { it.isDigit() || it == '.' }.toDoubleOrNull()
+            val payStr = cell(payModeCol).lowercase()
+            val payMode = com.raye.servicedesk.domain.model.PaymentMode.entries.firstOrNull {
+                it.label.lowercase() == payStr || it.code == payStr
+            } ?: com.raye.servicedesk.domain.model.PaymentMode.NONE
+
             val lastTs = listOfNotNull(timeIn, inv, jc, fi, close, hand, acc)
                 .plus(moves.map { it.timestamp })
                 .maxOrNull() ?: timeIn
@@ -270,6 +280,9 @@ class CsvImportExportUseCase {
                     promisedAt = t(promCol),
                     model = cell(modelCol),
                     colour = cell(colourCol),
+                    estimatedAmount = estAmt,
+                    finalAmount = finalAmt,
+                    paymentMode = payMode,
                     place = place,
                     note = note,
                     steps = WorkflowSteps(inv, jc, fi, close, hand, acc),

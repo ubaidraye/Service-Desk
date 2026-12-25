@@ -199,23 +199,23 @@ data class ServiceCar(
 
 object CarCatalog {
     val models = listOf(
-        "City", "City e:HEV", "Amaze", "Elevate",
-        "Jazz", "WR-V", "CR-V", "Civic",
-        "Brio", "Mobilio", "BR-V", "Accord"
+        "Swift", "Creta", "Nexon", "City", "Baleno", "Brezza",
+        "Elevate", "Thar", "Harrier", "Innova", "Punch", "Seltos",
+        "Amaze", "Fortuner", "Carens", "Grand Vitara", "Venue", "Scorpio"
     )
 
     data class CarColour(val name: String, val shortName: String, val hex: Long)
 
     val colours = listOf(
-        CarColour("Platinum White Pearl", "Platinum White", 0xFFF2F1EC),
-        CarColour("Lunar Silver Metallic", "Lunar Silver", 0xFFB9BCBF),
-        CarColour("Meteoroid Gray Metallic", "Meteoroid Gray", 0xFF5B5F63),
-        CarColour("Crystal Black Pearl", "Crystal Black", 0xFF111214),
-        CarColour("Golden Brown Metallic", "Golden Brown", 0xFF7A5A3A),
-        CarColour("Obsidian Blue Pearl", "Obsidian Blue", 0xFF1F2C4A),
-        CarColour("Radiant Red Metallic", "Radiant Red", 0xFF9E1B23),
-        CarColour("Modern Steel Metallic", "Modern Steel", 0xFF4A5058),
-        CarColour("Phoenix Orange Pearl", "Phoenix Orange", 0xFFC8561B)
+        CarColour("Pearl White", "White", 0xFFF2F1EC),
+        CarColour("Metallic Silver", "Silver", 0xFFB9BCBF),
+        CarColour("Charcoal Grey", "Grey", 0xFF5B5F63),
+        CarColour("Midnight Black", "Black", 0xFF111214),
+        CarColour("Deep Blue", "Blue", 0xFF1F2C4A),
+        CarColour("Passion Red", "Red", 0xFF9E1B23),
+        CarColour("Warm Bronze", "Bronze", 0xFF7A5A3A),
+        CarColour("Steel Metallic", "Steel", 0xFF4A5058),
+        CarColour("Sunset Orange", "Orange", 0xFFC8561B)
     )
 
     fun colourHexFor(name: String): Long? =

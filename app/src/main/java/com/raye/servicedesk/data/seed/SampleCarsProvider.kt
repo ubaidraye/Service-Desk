@@ -15,10 +15,18 @@ import java.util.UUID
 
 object SampleCarsProvider {
     fun buildSamples(nowMillis: Long = System.currentTimeMillis()): List<ServiceCar> {
-        fun minsAgo(m: Long): Long = nowMillis - m * 60_000L
+        val today = TimeFormatter.todayKey(nowMillis)
+        val startOfToday = java.util.Calendar.getInstance().apply {
+            timeInMillis = nowMillis
+            set(java.util.Calendar.HOUR_OF_DAY, 0)
+            set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+
+        fun minsAgo(m: Long): Long = maxOf(nowMillis - m * 60_000L, startOfToday + 1_000L)
         fun minsFromNow(m: Long): Long = nowMillis + m * 60_000L
 
-        val today = TimeFormatter.todayKey(nowMillis)
         val prefix = TimeFormatter.visitIdDatePrefix(today)
 
         val raw = listOf(
@@ -34,8 +42,8 @@ object SampleCarsProvider {
                 phone = "9822011223",
                 jobCardNo = "4511",
                 promisedAt = minsFromNow(45),
-                model = "City",
-                colour = "Platinum White Pearl",
+                model = "Creta",
+                colour = "Pearl White",
                 odometerKm = 34210,
                 fuelLevel = FuelLevel.HALF,
                 estimatedAmount = 8450.0,
@@ -63,8 +71,8 @@ object SampleCarsProvider {
                 phone = "9890123456",
                 jobCardNo = "4514",
                 promisedAt = minsFromNow(90),
-                model = "Elevate",
-                colour = "Obsidian Blue Pearl",
+                model = "Nexon",
+                colour = "Deep Blue",
                 odometerKm = 10450,
                 fuelLevel = FuelLevel.THREE_QUARTER,
                 estimatedAmount = 3200.0,
@@ -96,8 +104,8 @@ object SampleCarsProvider {
                 phone = "9765432109",
                 jobCardNo = "4516",
                 promisedAt = minsAgo(30), // late!
-                model = "Amaze",
-                colour = "Radiant Red Metallic",
+                model = "Swift",
+                colour = "Passion Red",
                 odometerKm = 22800,
                 fuelLevel = FuelLevel.QUARTER,
                 estimatedAmount = 5600.0,
@@ -129,8 +137,8 @@ object SampleCarsProvider {
                 phone = "9823098765",
                 jobCardNo = "4517",
                 promisedAt = minsFromNow(140),
-                model = "City e:HEV",
-                colour = "Lunar Silver Metallic",
+                model = "City",
+                colour = "Metallic Silver",
                 odometerKm = 18120,
                 fuelLevel = FuelLevel.FULL,
                 estimatedAmount = 6900.0,
@@ -162,8 +170,8 @@ object SampleCarsProvider {
                 phone = "9850011234",
                 jobCardNo = "4518",
                 promisedAt = minsFromNow(30),
-                model = "Civic",
-                colour = "Crystal Black Pearl",
+                model = "Harrier",
+                colour = "Midnight Black",
                 odometerKm = 41500,
                 fuelLevel = FuelLevel.HALF,
                 estimatedAmount = 4800.0,
@@ -187,8 +195,8 @@ object SampleCarsProvider {
                 phone = "9921456789",
                 jobCardNo = "4509",
                 promisedAt = minsAgo(90), // late!
-                model = "WR-V",
-                colour = "Phoenix Orange Pearl",
+                model = "Brezza",
+                colour = "Sunset Orange",
                 odometerKm = 52340,
                 fuelLevel = FuelLevel.QUARTER,
                 estimatedAmount = 14500.0,
@@ -221,8 +229,8 @@ object SampleCarsProvider {
                 phone = "9881098810",
                 jobCardNo = "4519",
                 promisedAt = minsFromNow(120),
-                model = "Jazz",
-                colour = "Meteoroid Gray Metallic",
+                model = "Thar",
+                colour = "Charcoal Grey",
                 odometerKm = 63100,
                 fuelLevel = FuelLevel.HALF,
                 estimatedAmount = 12200.0,
@@ -254,8 +262,8 @@ object SampleCarsProvider {
                 phone = "9822123456",
                 jobCardNo = "",
                 promisedAt = minsFromNow(210),
-                model = "City",
-                colour = "Golden Brown Metallic",
+                model = "Baleno",
+                colour = "Warm Bronze",
                 odometerKm = 29540,
                 fuelLevel = FuelLevel.THREE_QUARTER,
                 place = WorkshopPlace.G,
@@ -278,8 +286,8 @@ object SampleCarsProvider {
                 phone = "9890989098",
                 jobCardNo = "4505",
                 promisedAt = minsAgo(60),
-                model = "Elevate",
-                colour = "Modern Steel Metallic",
+                model = "Innova",
+                colour = "Steel Metallic",
                 odometerKm = 15800,
                 fuelLevel = FuelLevel.FULL,
                 estimatedAmount = 7200.0,

@@ -53,10 +53,14 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -85,6 +89,7 @@ import com.raye.servicedesk.ui.components.PlateSize
 import com.raye.servicedesk.ui.components.SectionLabel
 import com.raye.servicedesk.ui.theme.ServiceDeskThemeTokens
 import java.util.Calendar
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -102,7 +107,7 @@ fun CarDetailSheet(
     onAddAdditionalWork: (String, Double?) -> Unit,
     onSetAdditionalStatus: (String, AdditionalWorkStatus) -> Unit,
     onRemoveAdditionalWork: (String) -> Unit,
-    onFormatCustomerUpdate: () -> String,
+    onFormatCustomerUpdate: (ServiceCar) -> String,
     onDeleteCar: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -112,6 +117,101 @@ fun CarDetailSheet(
     val motion = MaterialTheme.motionScheme
     val next = WorkflowEngine.nextAction(car)
 
+    // Local synchronous text buffers prevent async Room emissions from resetting cursor position or dropping characters.
+    var customerNameText by remember(car.id) { mutableStateOf(car.customerName) }
+    var phoneText by remember(car.id) { mutableStateOf(car.phone) }
+    var jobCardNoText by remember(car.id) { mutableStateOf(car.jobCardNo) }
+    var odometerText by remember(car.id) { mutableStateOf(car.odometerKm?.toString() ?: "") }
+    var modelText by remember(car.id) { mutableStateOf(car.model) }
+    var colourText by remember(car.id) { mutableStateOf(car.colour) }
+    var estimatedText by remember(car.id) { mutableStateOf(car.estimatedAmount?.toInt()?.toString() ?: "") }
+    var finalText by remember(car.id) { mutableStateOf(car.finalAmount?.toInt()?.toString() ?: "") }
+    var noteText by remember(car.id) { mutableStateOf(car.note) }
+    var hasPendingTextEdits by remember(car.id) { mutableStateOf(false) }
+
+    val latestOnUpdateCar by rememberUpdatedState(onUpdateCar)
+    val latestOnDismiss by rememberUpdatedState(onDismiss)
+
+    fun getUpdatedCarSnapshot(): ServiceCar {
+        val odoSnap = odometerText.filter { it.isDigit() }.toIntOrNull()
+        val estSnap = estimatedText.filter { it.isDigit() }.toDoubleOrNull()
+        val finalSnap = finalText.filter { it.isDigit() }.toDoubleOrNull()
+        return car.copy(
+            customerName = customerNameText,
+            phone = phoneText,
+            jobCardNo = jobCardNoText.trim(),
+            odometerKm = odoSnap,
+            model = modelText,
+            colour = colourText,
+            estimatedAmount = estSnap,
+            finalAmount = finalSnap,
+            note = noteText
+        )
+    }
+
+    fun flushTextEdits() {
+        if (!hasPendingTextEdits) return
+        val snap = getUpdatedCarSnapshot()
+        hasPendingTextEdits = false
+        latestOnUpdateCar { current ->
+            current.copy(
+                customerName = snap.customerName,
+                phone = snap.phone,
+                jobCardNo = snap.jobCardNo,
+                odometerKm = snap.odometerKm,
+                model = snap.model,
+                colour = snap.colour,
+                estimatedAmount = snap.estimatedAmount,
+                finalAmount = snap.finalAmount,
+                note = snap.note
+            )
+        }
+    }
+
+    LaunchedEffect(car) {
+        if (!hasPendingTextEdits) {
+            customerNameText = car.customerName
+            phoneText = car.phone
+            jobCardNoText = car.jobCardNo
+            odometerText = car.odometerKm?.toString() ?: ""
+            modelText = car.model
+            colourText = car.colour
+            estimatedText = car.estimatedAmount?.toInt()?.toString() ?: ""
+            finalText = car.finalAmount?.toInt()?.toString() ?: ""
+            noteText = car.note
+        }
+    }
+
+    LaunchedEffect(
+        customerNameText,
+        phoneText,
+        jobCardNoText,
+        odometerText,
+        modelText,
+        colourText,
+        estimatedText,
+        finalText,
+        noteText,
+        hasPendingTextEdits
+    ) {
+        if (!hasPendingTextEdits) return@LaunchedEffect
+        delay(200L.milliseconds)
+        flushTextEdits()
+    }
+
+    var isDeleting by remember(car.id) { mutableStateOf(false) }
+
+    DisposableEffect(car.id) {
+        onDispose {
+            if (!isDeleting) flushTextEdits()
+        }
+    }
+
+    val handleDismiss: () -> Unit = {
+        if (!isDeleting) flushTextEdits()
+        latestOnDismiss()
+    }
+
     var newWorkText by remember(car.id) { mutableStateOf("") }
     var newWorkCost by remember(car.id) { mutableStateOf("") }
     var deleteArmed by remember(car.id) { mutableStateOf(false) }
@@ -120,7 +220,7 @@ fun CarDetailSheet(
     var pendingDateMillis by remember { mutableStateOf<Long?>(null) }
 
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = handleDismiss,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
     ) {
@@ -152,13 +252,13 @@ fun CarDetailSheet(
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
-                IconButton(onClick = onDismiss) {
+                IconButton(onClick = handleDismiss) {
                     Icon(Icons.Rounded.Close, contentDescription = "Close")
                 }
             }
 
             // Customer quick contact actions (Helpful missing feature!)
-            if (car.phone.isNotBlank()) {
+            if (phoneText.isNotBlank()) {
                 Spacer(Modifier.height(10.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -166,7 +266,8 @@ fun CarDetailSheet(
                 ) {
                     FilledTonalButton(
                         onClick = {
-                            val intent = Intent(Intent.ACTION_DIAL, "tel:${car.phone}".toUri())
+                            flushTextEdits()
+                            val intent = Intent(Intent.ACTION_DIAL, "tel:$phoneText".toUri())
                             runCatching { context.startActivity(intent) }
                         },
                         shape = RoundedCornerShape(12.dp),
@@ -178,8 +279,9 @@ fun CarDetailSheet(
                     }
                     FilledTonalButton(
                         onClick = {
-                            val msg = onFormatCustomerUpdate()
-                            val cleanPhone = car.phone.filter { it.isDigit() }.let {
+                            flushTextEdits()
+                            val msg = onFormatCustomerUpdate(getUpdatedCarSnapshot())
+                            val cleanPhone = phoneText.filter { it.isDigit() }.let {
                                 if (it.length == 10) "91$it" else it
                             }
                             val url = "https://wa.me/$cleanPhone?text=${Uri.encode(msg)}"
@@ -195,8 +297,9 @@ fun CarDetailSheet(
                     }
                     OutlinedButton(
                         onClick = {
-                            val msg = onFormatCustomerUpdate()
-                            val smsIntent = Intent(Intent.ACTION_SENDTO, "smsto:${car.phone}".toUri()).apply {
+                            flushTextEdits()
+                            val msg = onFormatCustomerUpdate(getUpdatedCarSnapshot())
+                            val smsIntent = Intent(Intent.ACTION_SENDTO, "smsto:$phoneText".toUri()).apply {
                                 putExtra("sms_body", msg)
                             }
                             runCatching { context.startActivity(smsIntent) }
@@ -225,8 +328,11 @@ fun CarDetailSheet(
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
-                    value = car.customerName,
-                    onValueChange = { v -> onUpdateCar { it.copy(customerName = v) } },
+                    value = customerNameText,
+                    onValueChange = { v ->
+                        customerNameText = v
+                        hasPendingTextEdits = true
+                    },
                     label = { Text(if (car.customerType == CustomerType.PND) "Driver name" else "Customer name") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
@@ -234,8 +340,11 @@ fun CarDetailSheet(
                     modifier = Modifier.weight(1f)
                 )
                 OutlinedTextField(
-                    value = car.phone,
-                    onValueChange = { v -> onUpdateCar { it.copy(phone = v) } },
+                    value = phoneText,
+                    onValueChange = { v ->
+                        phoneText = v
+                        hasPendingTextEdits = true
+                    },
                     label = { Text("Phone") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
@@ -247,8 +356,11 @@ fun CarDetailSheet(
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
-                    value = car.jobCardNo,
-                    onValueChange = { v -> onUpdateCar { it.copy(jobCardNo = v.trim()) } },
+                    value = jobCardNoText,
+                    onValueChange = { v ->
+                        jobCardNoText = v
+                        hasPendingTextEdits = true
+                    },
                     label = { Text("Job card no.") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -256,10 +368,10 @@ fun CarDetailSheet(
                     modifier = Modifier.weight(1f)
                 )
                 OutlinedTextField(
-                    value = car.odometerKm?.toString() ?: "",
+                    value = odometerText,
                     onValueChange = { v ->
-                        val parsed = v.filter { it.isDigit() }.toIntOrNull()
-                        onUpdateCar { it.copy(odometerKm = parsed) }
+                        odometerText = v.filter { it.isDigit() }
+                        hasPendingTextEdits = true
                     },
                     label = { Text("Odometer (km)") },
                     singleLine = true,
@@ -272,16 +384,22 @@ fun CarDetailSheet(
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
-                    value = car.model,
-                    onValueChange = { v -> onUpdateCar { it.copy(model = v) } },
+                    value = modelText,
+                    onValueChange = { v ->
+                        modelText = v
+                        hasPendingTextEdits = true
+                    },
                     label = { Text("Model") },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1f)
                 )
                 OutlinedTextField(
-                    value = car.colour,
-                    onValueChange = { v -> onUpdateCar { it.copy(colour = v) } },
+                    value = colourText,
+                    onValueChange = { v ->
+                        colourText = v
+                        hasPendingTextEdits = true
+                    },
                     label = { Text("Colour") },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
@@ -345,10 +463,10 @@ fun CarDetailSheet(
             SectionLabel("Estimate & billing (₹)")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
-                    value = car.estimatedAmount?.toInt()?.toString() ?: "",
+                    value = estimatedText,
                     onValueChange = { v ->
-                        val amt = v.filter { it.isDigit() }.toDoubleOrNull()
-                        onUpdateCar { it.copy(estimatedAmount = amt) }
+                        estimatedText = v.filter { it.isDigit() }
+                        hasPendingTextEdits = true
                     },
                     label = { Text("Estimate (₹)") },
                     singleLine = true,
@@ -357,10 +475,10 @@ fun CarDetailSheet(
                     modifier = Modifier.weight(1f)
                 )
                 OutlinedTextField(
-                    value = car.finalAmount?.toInt()?.toString() ?: "",
+                    value = finalText,
                     onValueChange = { v ->
-                        val amt = v.filter { it.isDigit() }.toDoubleOrNull()
-                        onUpdateCar { it.copy(finalAmount = amt) }
+                        finalText = v.filter { it.isDigit() }
+                        hasPendingTextEdits = true
                     },
                     label = { Text("Final bill (₹)") },
                     singleLine = true,
@@ -565,8 +683,11 @@ fun CarDetailSheet(
             // Note
             SectionLabel("Note")
             OutlinedTextField(
-                value = car.note,
-                onValueChange = { v -> onUpdateCar { it.copy(note = v) } },
+                value = noteText,
+                onValueChange = { v ->
+                    noteText = v
+                    hasPendingTextEdits = true
+                },
                 placeholder = { Text("Anything to remember") },
                 minLines = 2,
                 shape = RoundedCornerShape(14.dp),
@@ -590,7 +711,11 @@ fun CarDetailSheet(
             // Two-tap armed delete
             if (deleteArmed) {
                 Button(
-                    onClick = onDeleteCar,
+                    onClick = {
+                        isDeleting = true
+                        hasPendingTextEdits = false
+                        onDeleteCar()
+                    },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = semantic.lateAlert,
                         contentColor = Color.White

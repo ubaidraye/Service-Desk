@@ -431,7 +431,7 @@ fun ServiceDeskScreen(
                 onAddAdditionalWork = { what, cost -> viewModel.addAdditionalWork(car.id, what, cost) },
                 onSetAdditionalStatus = { id, st -> viewModel.setAdditionalStatus(car.id, id, st) },
                 onRemoveAdditionalWork = { id -> viewModel.removeAdditionalWork(car.id, id) },
-                onFormatCustomerUpdate = { viewModel.formatCustomerUpdate(car) },
+                onFormatCustomerUpdate = { updatedCar -> viewModel.formatCustomerUpdate(updatedCar) },
                 onDeleteCar = { viewModel.deleteCar(car.id) },
                 onDismiss = viewModel::dismissSheet
             )
