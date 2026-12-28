@@ -23,7 +23,7 @@ object DatabaseModule {
         context,
         ServiceDeskDatabase::class.java,
         "service_desk.db"
-    ).build()
+    ).fallbackToDestructiveMigration(dropAllTables = true).build()
 
     @Provides
     fun provideCarDao(database: ServiceDeskDatabase): CarDao = database.carDao()

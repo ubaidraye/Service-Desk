@@ -356,7 +356,7 @@ private val VioletDark = darkColorScheme(
 
 fun presetColorScheme(preset: ThemePreset, darkTheme: Boolean): ColorScheme = when (preset) {
     ThemePreset.SIGNAL_MOTORSPORT -> if (darkTheme) SignalDark else SignalLight
-    ThemePreset.WORKSHOP_COBALT -> if (darkTheme) CobaltDark else CobaltLight
+    ThemePreset.HONDA_COBALT -> if (darkTheme) CobaltDark else CobaltLight
     ThemePreset.PITLANE_AMBER -> if (darkTheme) AmberDark else AmberLight
     ThemePreset.GARAGE_FOREST -> if (darkTheme) EmeraldDark else EmeraldLight
     ThemePreset.CARBON_VIOLET -> if (darkTheme) VioletDark else VioletLight
@@ -365,7 +365,7 @@ fun presetColorScheme(preset: ThemePreset, darkTheme: Boolean): ColorScheme = wh
 
 fun presetPreviewSwatch(preset: ThemePreset): Color = when (preset) {
     ThemePreset.SIGNAL_MOTORSPORT -> Color(0xFFD90429)
-    ThemePreset.WORKSHOP_COBALT -> Color(0xFF1D4ED8)
+    ThemePreset.HONDA_COBALT -> Color(0xFF1D4ED8)
     ThemePreset.PITLANE_AMBER -> Color(0xFFB45309)
     ThemePreset.GARAGE_FOREST -> Color(0xFF0F766E)
     ThemePreset.CARBON_VIOLET -> Color(0xFF6D28D9)
@@ -374,7 +374,7 @@ fun presetPreviewSwatch(preset: ThemePreset): Color = when (preset) {
 
 fun presetPreviewSecondary(preset: ThemePreset): Color = when (preset) {
     ThemePreset.SIGNAL_MOTORSPORT -> Color(0xFFFFDAD9)
-    ThemePreset.WORKSHOP_COBALT -> Color(0xFFDBE6FF)
+    ThemePreset.HONDA_COBALT -> Color(0xFFDBE6FF)
     ThemePreset.PITLANE_AMBER -> Color(0xFFFFE7C2)
     ThemePreset.GARAGE_FOREST -> Color(0xFFC8F5EE)
     ThemePreset.CARBON_VIOLET -> Color(0xFFEBDDFF)

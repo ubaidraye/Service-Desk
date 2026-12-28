@@ -16,6 +16,7 @@ data class CarEntity(
     val phone: String,
     val jobCardNo: String,
     val promisedAt: Long?,
+    val brand: String = "Honda",
     val model: String,
     val colour: String,
     val odometerKm: Int?,

@@ -258,6 +258,7 @@ class ServiceDeskViewModel @Inject constructor(
                     customerType = w.customerType ?: CustomerType.WALK_IN,
                     customerName = w.customerName.trim(),
                     phone = w.phone.trim(),
+                    brand = w.brand.ifBlank { "Honda" },
                     model = w.model.trim(),
                     colour = w.colour.trim(),
                     place = WorkshopPlace.G,

@@ -6,7 +6,7 @@ enum class ThemePreset(
     val supportsDynamicColor: Boolean = false
 ) {
     SIGNAL_MOTORSPORT("Signal Red", "Motorsport job-control board"),
-    WORKSHOP_COBALT("Cobalt Bay", "Crisp workshop precision blue"),
+    HONDA_COBALT("Cobalt Bay", "Crisp Honda workshop precision blue"),
     PITLANE_AMBER("Pitlane Amber", "Warm racing ochre contrast"),
     GARAGE_FOREST("Garage Emerald", "Calm technical mineral teal"),
     CARBON_VIOLET("Bodyshop Plum", "Custom studio violet tones"),

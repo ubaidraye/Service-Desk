@@ -77,7 +77,6 @@ import com.raye.servicedesk.ui.components.PlateSize
 import com.raye.servicedesk.ui.state.AddCarWizardState
 import com.raye.servicedesk.ui.theme.ServiceDeskThemeTokens
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AddCarIslandDialog(
     wizard: AddCarWizardState,
@@ -305,13 +304,39 @@ fun AddCarIslandDialog(
 
                             2 -> {
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    // Brand category quick selector
+                                    FlowRow(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        CarCatalog.brands.forEach { brandName ->
+                                            val selected = wizard.brand == brandName
+                                            Surface(
+                                                onClick = { onUpdateWizard { it.copy(brand = brandName) } },
+                                                shape = RoundedCornerShape(20.dp),
+                                                color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                border = BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)
+                                            ) {
+                                                Text(
+                                                    text = brandName,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    val currentBrandModels = remember(wizard.brand) { CarCatalog.modelsForBrand(wizard.brand) }
                                     FlowRow(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         verticalArrangement = Arrangement.spacedBy(8.dp),
                                         maxItemsInEachRow = 3
                                     ) {
-                                        CarCatalog.models.forEach { model ->
+                                        currentBrandModels.forEach { model ->
                                             val selected = wizard.model == model
                                             Surface(
                                                 onClick = {
@@ -346,11 +371,11 @@ fun AddCarIslandDialog(
                                         }
                                     }
                                     OutlinedTextField(
-                                        value = if (wizard.model in CarCatalog.models) "" else wizard.model,
+                                        value = if (wizard.model in currentBrandModels) "" else wizard.model,
                                         onValueChange = { v -> onUpdateWizard { it.copy(model = v) } },
                                         modifier = Modifier.fillMaxWidth(),
                                         singleLine = true,
-                                        placeholder = { Text("Other model") },
+                                        placeholder = { Text("Other ${wizard.brand} model") },
                                         shape = RoundedCornerShape(14.dp),
                                         keyboardOptions = KeyboardOptions(
                                             capitalization = KeyboardCapitalization.Words,

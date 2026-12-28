@@ -36,10 +36,7 @@ class DataStorePreferencesRepository @Inject constructor(
     override val preferences: Flow<AppPreferences> = context.serviceDeskDataStore.data.map { prefs ->
         AppPreferences(
             themePreset = prefs[Keys.THEME_PRESET]
-                ?.let { name ->
-                    ThemePreset.entries.firstOrNull { it.name == name }
-                        ?: if (name == "HONDA_COBALT") ThemePreset.WORKSHOP_COBALT else null
-                }
+                ?.let { name -> ThemePreset.entries.firstOrNull { it.name == name } }
                 ?: ThemePreset.SIGNAL_MOTORSPORT,
             themeMode = prefs[Keys.THEME_MODE]
                 ?.let { name -> ThemeMode.entries.firstOrNull { it.name == name } }

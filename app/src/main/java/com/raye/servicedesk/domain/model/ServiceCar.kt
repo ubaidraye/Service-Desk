@@ -177,6 +177,7 @@ data class ServiceCar(
     val phone: String = "",
     val jobCardNo: String = "",
     val promisedAt: Long? = null,
+    val brand: String = "Honda",
     val model: String = "",
     val colour: String = "",
     val odometerKm: Int? = null,
@@ -195,27 +196,60 @@ data class ServiceCar(
     val isImported: Boolean = false
 ) {
     val isDelivered: Boolean get() = steps.hand != null
+
+    val fullModelName: String
+        get() = when {
+            model.isBlank() -> brand
+            brand.isBlank() || brand.equals("Honda", ignoreCase = true) -> model
+            model.startsWith(brand, ignoreCase = true) -> model
+            else -> "$brand $model"
+        }
 }
 
 object CarCatalog {
-    val models = listOf(
-        "Swift", "Creta", "Nexon", "City", "Baleno", "Brezza",
-        "Elevate", "Thar", "Harrier", "Innova", "Punch", "Seltos",
-        "Amaze", "Fortuner", "Carens", "Grand Vitara", "Venue", "Scorpio"
+    val defaultBrand = "Honda"
+
+    val brands = listOf("Honda", "Honda EV", "Honda 2W", "Other Brand")
+
+    val hondaModels = listOf(
+        "City", "City e:HEV", "Elevate", "Amaze",
+        "Civic", "Jazz", "WR-V", "CR-V",
+        "Accord", "BR-V", "Brio", "Mobilio"
     )
+
+    val hondaEvModels = listOf(
+        "City e:HEV", "e:NP1", "e:NY1", "Prologue"
+    )
+
+    val honda2wModels = listOf(
+        "Activa", "Shine", "Unicorn", "CB350", "Dio", "SP125"
+    )
+
+    val otherModels = listOf(
+        "Swift", "Creta", "Nexon", "Baleno", "Thar", "Harrier", "Fortuner"
+    )
+
+    fun modelsForBrand(brand: String): List<String> = when (brand) {
+        "Honda EV" -> hondaEvModels
+        "Honda 2W" -> honda2wModels
+        "Other Brand" -> otherModels
+        else -> hondaModels
+    }
+
+    val models: List<String> get() = hondaModels
 
     data class CarColour(val name: String, val shortName: String, val hex: Long)
 
     val colours = listOf(
-        CarColour("Pearl White", "White", 0xFFF2F1EC),
-        CarColour("Metallic Silver", "Silver", 0xFFB9BCBF),
-        CarColour("Charcoal Grey", "Grey", 0xFF5B5F63),
-        CarColour("Midnight Black", "Black", 0xFF111214),
-        CarColour("Deep Blue", "Blue", 0xFF1F2C4A),
-        CarColour("Passion Red", "Red", 0xFF9E1B23),
-        CarColour("Warm Bronze", "Bronze", 0xFF7A5A3A),
-        CarColour("Steel Metallic", "Steel", 0xFF4A5058),
-        CarColour("Sunset Orange", "Orange", 0xFFC8561B)
+        CarColour("Platinum White Pearl", "Platinum White", 0xFFF2F1EC),
+        CarColour("Lunar Silver Metallic", "Lunar Silver", 0xFFB9BCBF),
+        CarColour("Meteoroid Gray Metallic", "Meteoroid Gray", 0xFF5B5F63),
+        CarColour("Crystal Black Pearl", "Crystal Black", 0xFF111214),
+        CarColour("Golden Brown Metallic", "Golden Brown", 0xFF7A5A3A),
+        CarColour("Obsidian Blue Pearl", "Obsidian Blue", 0xFF1F2C4A),
+        CarColour("Radiant Red Metallic", "Radiant Red", 0xFF9E1B23),
+        CarColour("Modern Steel Metallic", "Modern Steel", 0xFF4A5058),
+        CarColour("Phoenix Orange Pearl", "Phoenix Orange", 0xFFC8561B)
     )
 
     fun colourHexFor(name: String): Long? =

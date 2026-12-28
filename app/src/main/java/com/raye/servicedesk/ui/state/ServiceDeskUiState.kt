@@ -11,6 +11,7 @@ data class AddCarWizardState(
     val step: Int = 0, // 0=plate, 1=who, 2=model, 3=colour
     val plateInput: String = "",
     val customerType: CustomerType? = null,
+    val brand: String = "Honda",
     val model: String = "",
     val colour: String = "",
     val phone: String = "",
