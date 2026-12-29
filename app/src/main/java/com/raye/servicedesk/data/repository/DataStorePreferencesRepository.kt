@@ -40,6 +40,7 @@ class DataStorePreferencesRepository @Inject constructor(
         val ACTIVE_TAB = stringPreferencesKey("active_tab")
         val SHOW_QUICK_ACTIONS = booleanPreferencesKey("show_quick_actions")
         val SAVED_DRIVERS = stringPreferencesKey("saved_drivers")
+        val HAS_SEEDED = booleanPreferencesKey("has_seeded")
     }
 
     override val preferences: Flow<AppPreferences> = context.serviceDeskDataStore.data.map { prefs ->
@@ -62,7 +63,8 @@ class DataStorePreferencesRepository @Inject constructor(
                 ?.let { code -> BoardSection.entries.firstOrNull { it.code == code } }
                 ?: BoardSection.NEEDS_ME,
             showQuickActionsOnCard = prefs[Keys.SHOW_QUICK_ACTIONS] ?: true,
-            savedDrivers = drivers
+            savedDrivers = drivers,
+            hasSeeded = prefs[Keys.HAS_SEEDED] ?: false
         )
     }
 
@@ -121,5 +123,9 @@ class DataStorePreferencesRepository @Inject constructor(
             }
             prefs[Keys.SAVED_DRIVERS] = json.encodeToString(updated)
         }
+    }
+
+    override suspend fun setHasSeeded(seeded: Boolean) {
+        context.serviceDeskDataStore.edit { it[Keys.HAS_SEEDED] = seeded }
     }
 }

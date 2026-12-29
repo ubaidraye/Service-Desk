@@ -5,14 +5,17 @@ import com.raye.servicedesk.data.mapper.CarMapper
 import com.raye.servicedesk.data.seed.SampleCarsProvider
 import com.raye.servicedesk.domain.model.ServiceCar
 import com.raye.servicedesk.domain.repository.CarRepository
+import com.raye.servicedesk.domain.repository.PreferencesRepository
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
 class RoomCarRepository @Inject constructor(
-    private val dao: CarDao
+    private val dao: CarDao,
+    private val preferencesRepository: PreferencesRepository
 ) : CarRepository {
     override val cars: Flow<List<ServiceCar>> = dao.observeAll().map { entities ->
         entities.map(CarMapper::toDomain)
@@ -38,9 +41,16 @@ class RoomCarRepository @Inject constructor(
     }
 
     override suspend fun seedIfEmpty() {
+        // Guard on the persisted hasSeeded flag so samples are seeded exactly once,
+        // not on every app restart (or after the user clears them).
+        val prefs = preferencesRepository.preferences.first()
+        if (prefs.hasSeeded) {
+            return
+        }
         if (dao.count() == 0) {
             dao.upsertAll(SampleCarsProvider.buildSamples().map(CarMapper::toEntity))
         }
+        preferencesRepository.setHasSeeded(true)
     }
 
     override suspend fun clearSamples() {

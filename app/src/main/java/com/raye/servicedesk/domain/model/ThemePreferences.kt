@@ -31,5 +31,6 @@ data class AppPreferences(
     val useExpressiveMotion: Boolean = true,
     val activeTab: BoardSection = BoardSection.NEEDS_ME,
     val showQuickActionsOnCard: Boolean = true,
-    val savedDrivers: List<DriverRecord> = emptyList()
+    val savedDrivers: List<DriverRecord> = emptyList(),
+    val hasSeeded: Boolean = false
 )

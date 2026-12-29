@@ -17,4 +17,5 @@ interface PreferencesRepository {
     suspend fun setShowQuickActions(show: Boolean)
     suspend fun saveDriver(name: String, phone: String)
     suspend fun removeDriver(name: String, phone: String)
+    suspend fun setHasSeeded(seeded: Boolean)
 }
