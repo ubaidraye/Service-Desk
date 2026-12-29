@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteSweep
@@ -92,6 +93,7 @@ fun MenuSettingsSheet(
     onRestoreBackupJson: (String) -> Unit,
     onClearSamples: () -> Unit,
     onShowMessage: (String) -> Unit,
+    onOpenDriverManager: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -406,6 +408,24 @@ fun MenuSettingsSheet(
                     Spacer(Modifier.width(8.dp))
                     Text("Clear sample cars")
                 }
+            }
+
+            // Driver Manager
+            Spacer(Modifier.height(14.dp))
+            SectionLabel("Driver directory")
+            Text(
+                text = "Manage PnD drivers for quick car intake",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            FilledTonalButton(
+                onClick = { onOpenDriverManager() },
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Manage saved drivers")
             }
         }
     }

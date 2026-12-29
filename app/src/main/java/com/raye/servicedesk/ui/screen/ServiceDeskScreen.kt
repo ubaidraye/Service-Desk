@@ -59,6 +59,7 @@ import com.raye.servicedesk.ui.components.SwipeableCarCard
 import com.raye.servicedesk.ui.sheets.AddCarIslandDialog
 import com.raye.servicedesk.ui.sheets.CarDetailSheet
 import com.raye.servicedesk.ui.sheets.CsvImportSheet
+import com.raye.servicedesk.ui.sheets.DriverManagerSheet
 import com.raye.servicedesk.ui.sheets.FilterSortSheet
 import com.raye.servicedesk.ui.sheets.FloorRoundSheet
 import com.raye.servicedesk.ui.sheets.MenuSettingsSheet
@@ -492,6 +493,7 @@ fun ServiceDeskScreen(
             onRestoreBackupJson = viewModel::restoreFromBackupJson,
             onClearSamples = viewModel::clearSamples,
             onShowMessage = viewModel::showTransientMessage,
+            onOpenDriverManager = viewModel::openDriverManager,
             onDismiss = viewModel::dismissSheet
         )
         ActiveSheet.ShiftSummary -> ShiftSummarySheet(
@@ -506,6 +508,12 @@ fun ServiceDeskScreen(
         is ActiveSheet.CsvImport -> CsvImportSheet(
             statusMessage = sheet.message,
             onImport = viewModel::importCsv,
+            onDismiss = viewModel::dismissSheet
+        )
+        ActiveSheet.DriverManager -> DriverManagerSheet(
+            drivers = state.allDrivers,
+            onSaveDriver = viewModel::saveDriver,
+            onRemoveDriver = viewModel::removeDriver,
             onDismiss = viewModel::dismissSheet
         )
     }

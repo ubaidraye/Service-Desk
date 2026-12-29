@@ -253,6 +253,11 @@ class ServiceDeskViewModel @Inject constructor(
         nowMillis.value = System.currentTimeMillis()
     }
 
+    fun openDriverManager() {
+        activeSheet.value = ActiveSheet.DriverManager
+        nowMillis.value = System.currentTimeMillis()
+    }
+
     fun openShiftSummary() {
         activeSheet.value = ActiveSheet.ShiftSummary
         nowMillis.value = System.currentTimeMillis()

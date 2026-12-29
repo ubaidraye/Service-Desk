@@ -32,6 +32,7 @@ sealed interface ActiveSheet {
     data object MenuSettings : ActiveSheet
     data object ShiftSummary : ActiveSheet
     data class CsvImport(val message: String? = null) : ActiveSheet
+    data object DriverManager : ActiveSheet
 }
 
 data class ActiveFilterChip(
