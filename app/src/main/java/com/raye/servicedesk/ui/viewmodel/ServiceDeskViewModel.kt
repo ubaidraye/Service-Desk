@@ -41,13 +41,8 @@ import com.raye.servicedesk.ui.state.FilterChipKind
 import com.raye.servicedesk.ui.state.ServiceDeskUiState
 import com.raye.servicedesk.ui.state.ToastMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
-import java.util.UUID
-import javax.inject.Inject
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -55,7 +50,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -63,7 +57,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
+import java.util.UUID
+import javax.inject.Inject
 
 @OptIn(FlowPreview::class)
 @HiltViewModel
@@ -76,7 +71,7 @@ class ServiceDeskViewModel @Inject constructor(
     private val messageUseCase: FormatCustomerMessageUseCase
 ) : ViewModel() {
 
-    private val backupJson = Json {
+    private val backupJson = kotlinx.serialization.json.Json {
         prettyPrint = true
         ignoreUnknownKeys = true
         encodeDefaults = true
@@ -88,29 +83,26 @@ class ServiceDeskViewModel @Inject constructor(
     private val activeSheet = MutableStateFlow<ActiveSheet>(ActiveSheet.None)
     private val toast = MutableStateFlow<ToastMessage?>(null)
 
+    // nowMillis only updates on user actions, not on a background ticker.
+    // This prevents continuous recomputation when the app is idle.
+    private val nowMillis = MutableStateFlow(System.currentTimeMillis())
+
     private var undoSnapshot: List<ServiceCar>? = null
     private var toastCounter = 0L
     private val carMutationMutex = Mutex()
 
-    // Cold lifecycle-scoped ticker: stops automatically when the UI goes to background.
-    private val nowTicker: Flow<Long> = flow {
-        while (true) {
-            emit(System.currentTimeMillis())
-            delay(30.seconds)
-        }
-    }
-
     // Immediate query clearing, lightly debounced typing to avoid thrashing filtering on every keystroke.
     private val effectiveSearchQuery: Flow<String> = searchQuery
-        .debounce { q -> if (q.isEmpty()) 0.milliseconds else 100.milliseconds }
+        .debounce { q -> if (q.isEmpty()) 0L else 100L }
         .distinctUntilChanged()
 
     // Heavy filtering, grouping, sorting, and stats run off the main thread on Dispatchers.Default.
+    // Removed nowTicker dependency — nowMillis updates only on user actions.
     private val derivedBoard: Flow<DerivedBoardData> = combine(
         carRepository.cars,
         filterState,
         effectiveSearchQuery,
-        nowTicker
+        nowMillis
     ) { cars, filter, query, now ->
         val filtered = filterAndSortUseCase(cars, filter, query, now)
         val buckets = BoardSection.entries.associateWith { mutableListOf<ServiceCar>() }
@@ -118,7 +110,7 @@ class ServiceDeskViewModel @Inject constructor(
             val sec = WorkflowEngine.nextAction(car).section
             buckets.getValue(sec).add(car)
         }
-        val grouped = buildMap<BoardSection, List<ServiceCar>> {
+        val grouped = buildMap {
             buckets.forEach { (sec, list) ->
                 put(
                     sec,
@@ -198,56 +190,77 @@ class ServiceDeskViewModel @Inject constructor(
         viewModelScope.launch {
             carRepository.seedIfEmpty()
         }
+        // Refresh nowMillis when UI becomes active so isLate() calculations stay current.
+        viewModelScope.launch {
+            uiState.collect { state ->
+                if (!state.isLoading) {
+                    nowMillis.value = System.currentTimeMillis()
+                }
+            }
+        }
     }
 
     // ---------- Search & Tabs ----------
+
     fun onSearchQueryChange(query: String) {
         searchQuery.value = query
+        nowMillis.value = System.currentTimeMillis()
     }
 
     fun toggleSearchKeyboardMode() {
         searchNumericKeyboard.update { !it }
+        nowMillis.value = System.currentTimeMillis()
     }
 
     fun selectTab(section: BoardSection) {
         viewModelScope.launch {
             prefsRepository.setActiveTab(section)
         }
+        nowMillis.value = System.currentTimeMillis()
     }
 
     // ---------- Sheet navigation ----------
+
     fun openAddCar(prefillPlate: String = "") {
         activeSheet.value = ActiveSheet.AddCar(
             AddCarWizardState(plateInput = prefillPlate)
         )
+        nowMillis.value = System.currentTimeMillis()
     }
 
     fun openCarDetail(carId: String) {
         activeSheet.value = ActiveSheet.CarDetail(carId)
+        nowMillis.value = System.currentTimeMillis()
     }
 
     fun openQuickPlace(carId: String) {
         activeSheet.value = ActiveSheet.QuickPlace(carId)
+        nowMillis.value = System.currentTimeMillis()
     }
 
     fun openFloorRound() {
         activeSheet.value = ActiveSheet.FloorRound
+        nowMillis.value = System.currentTimeMillis()
     }
 
     fun openFilterSort() {
         activeSheet.value = ActiveSheet.FilterSort
+        nowMillis.value = System.currentTimeMillis()
     }
 
     fun openMenuSettings() {
         activeSheet.value = ActiveSheet.MenuSettings
+        nowMillis.value = System.currentTimeMillis()
     }
 
     fun openShiftSummary() {
         activeSheet.value = ActiveSheet.ShiftSummary
+        nowMillis.value = System.currentTimeMillis()
     }
 
     fun openCsvImport() {
         activeSheet.value = ActiveSheet.CsvImport(message = null)
+        nowMillis.value = System.currentTimeMillis()
     }
 
     fun dismissSheet() {
@@ -255,6 +268,7 @@ class ServiceDeskViewModel @Inject constructor(
     }
 
     // ---------- Add Car Wizard ----------
+
     fun updateAddWizard(transform: (AddCarWizardState) -> AddCarWizardState) {
         activeSheet.update { current ->
             if (current is ActiveSheet.AddCar) {
@@ -279,9 +293,11 @@ class ServiceDeskViewModel @Inject constructor(
                 }
                 activeSheet.value = ActiveSheet.AddCar(w.copy(plateInput = plate, step = 1))
             }
+
             1 -> activeSheet.value = ActiveSheet.AddCar(
                 w.copy(customerType = w.customerType ?: CustomerType.WALK_IN, step = 2)
             )
+
             2 -> activeSheet.value = ActiveSheet.AddCar(w.copy(step = 3))
             else -> commitAddCar(w)
         }
@@ -330,35 +346,41 @@ class ServiceDeskViewModel @Inject constructor(
                 searchQuery.value = ""
                 activeSheet.value = ActiveSheet.None
                 prefsRepository.setActiveTab(BoardSection.NEEDS_ME)
+                nowMillis.value = now
                 showToast("${WorkflowEngine.formatPlate(plate)} added · $vid")
             }
         }
     }
 
     // ---------- Driver Directory Management ----------
+
     fun saveDriver(name: String, phone: String) {
         viewModelScope.launch {
             prefsRepository.saveDriver(name, phone)
         }
+        nowMillis.value = System.currentTimeMillis()
     }
 
     fun removeDriver(name: String, phone: String) {
         viewModelScope.launch {
             prefsRepository.removeDriver(name, phone)
         }
+        nowMillis.value = System.currentTimeMillis()
     }
 
     // ---------- Car Actions & Workflow ----------
+
     fun performAction(carId: String, action: CarAction) {
         viewModelScope.launch {
             carMutationMutex.withLock {
-                val all = snapshotAndGet()
+                val all = carRepository.getAllCars()
                 val target = all.firstOrNull { it.id == carId } ?: return@withLock
                 val (updated, msg) = WorkflowEngine.applyAction(target, action)
                 carRepository.upsert(updated)
                 showToast(msg)
             }
         }
+        nowMillis.value = System.currentTimeMillis()
     }
 
     fun swipeAdvanceCar(carId: String) {
@@ -379,7 +401,7 @@ class ServiceDeskViewModel @Inject constructor(
     fun moveCarPlace(carId: String, place: WorkshopPlace, closeQuickPlace: Boolean = false) {
         viewModelScope.launch {
             carMutationMutex.withLock {
-                val all = snapshotAndGet()
+                val all = carRepository.getAllCars()
                 val target = all.firstOrNull { it.id == carId } ?: return@withLock
                 val (updated, msg) = WorkflowEngine.movePlace(target, place)
                 carRepository.upsert(updated)
@@ -387,9 +409,14 @@ class ServiceDeskViewModel @Inject constructor(
                 showToast(msg)
             }
         }
+        nowMillis.value = System.currentTimeMillis()
     }
 
-    fun updateCar(carId: String, recordUndo: Boolean = false, transform: (ServiceCar) -> ServiceCar) {
+    fun updateCar(
+        carId: String,
+        recordUndo: Boolean = false,
+        transform: (ServiceCar) -> ServiceCar
+    ) {
         viewModelScope.launch {
             carMutationMutex.withLock {
                 val all = if (recordUndo) snapshotAndGet() else carRepository.getAllCars()
@@ -401,16 +428,22 @@ class ServiceDeskViewModel @Inject constructor(
                 carRepository.upsert(updated)
             }
         }
+        nowMillis.value = System.currentTimeMillis()
     }
 
     fun setJobType(carId: String, type: JobType) =
-        updateCar(carId, recordUndo = true) { it.copy(type = type, updatedAt = System.currentTimeMillis()) }
+        updateCar(carId, recordUndo = true) {
+            it.copy(
+                type = type,
+                updatedAt = System.currentTimeMillis()
+            )
+        }
 
     fun setCustomerType(carId: String, type: CustomerType) =
         updateCar(carId, recordUndo = true) {
             it.copy(
                 customerType = type,
-                isCustomerWaiting = if (type == CustomerType.PND) false else it.isCustomerWaiting,
+                isCustomerWaiting = type != CustomerType.PND && it.isCustomerWaiting,
                 updatedAt = System.currentTimeMillis()
             )
         }
@@ -430,7 +463,12 @@ class ServiceDeskViewModel @Inject constructor(
         updateCar(carId) { it.copy(paymentMode = mode, updatedAt = System.currentTimeMillis()) }
 
     fun setPromisedAt(carId: String, promisedMillis: Long?) =
-        updateCar(carId, recordUndo = true) { it.copy(promisedAt = promisedMillis, updatedAt = System.currentTimeMillis()) }
+        updateCar(carId, recordUndo = true) {
+            it.copy(
+                promisedAt = promisedMillis,
+                updatedAt = System.currentTimeMillis()
+            )
+        }
 
     fun addAdditionalWork(carId: String, what: String, estimatedCost: Double? = null) {
         val trimmed = what.trim()
@@ -456,6 +494,7 @@ class ServiceDeskViewModel @Inject constructor(
                 showToast("${WorkflowEngine.formatPlate(target.plate)} · $trimmed added — call customer")
             }
         }
+        nowMillis.value = System.currentTimeMillis()
     }
 
     fun setAdditionalStatus(carId: String, itemId: String, status: AdditionalWorkStatus) {
@@ -476,6 +515,7 @@ class ServiceDeskViewModel @Inject constructor(
                 showToast("Additional work removed")
             }
         }
+        nowMillis.value = System.currentTimeMillis()
     }
 
     fun deleteCar(carId: String) {
@@ -488,31 +528,34 @@ class ServiceDeskViewModel @Inject constructor(
                 showToast("${WorkflowEngine.formatPlate(target.plate)} removed")
             }
         }
+        nowMillis.value = System.currentTimeMillis()
     }
 
     fun markAllAccountsGiven() {
         viewModelScope.launch {
             carMutationMutex.withLock {
-                val all = snapshotAndGet()
+                val all = carRepository.getAllCars()
                 val pending = all.filter { it.isDelivered && it.steps.acc == null }
                 if (pending.isEmpty()) return@withLock
                 val now = System.currentTimeMillis()
-                val updated = pending.map { it.copy(steps = it.steps.copy(acc = now), updatedAt = now) }
+                val updated =
+                    pending.map { it.copy(steps = it.steps.copy(acc = now), updatedAt = now) }
                 carRepository.upsertAll(updated)
                 val word = if (updated.size == 1) "copy" else "copies"
                 showToast("${updated.size} $word marked given to accounts")
             }
         }
+        nowMillis.value = System.currentTimeMillis()
     }
 
     fun clearSamples() {
         viewModelScope.launch {
             carMutationMutex.withLock {
-                snapshotAndGet()
                 carRepository.clearSamples()
                 showToast("Sample cars cleared")
             }
         }
+        nowMillis.value = System.currentTimeMillis()
     }
 
     fun undoLastChange() {
@@ -531,6 +574,7 @@ class ServiceDeskViewModel @Inject constructor(
     }
 
     // ---------- Filters ----------
+
     fun setSort(sort: SortOption) = filterState.update { it.copy(sort = sort) }
 
     fun toggleSectionFilter(section: BoardSection) = filterState.update {
@@ -553,7 +597,8 @@ class ServiceDeskViewModel @Inject constructor(
 
     fun setDaysFilter(days: DaysFilter) = filterState.update { it.copy(days = days) }
 
-    fun setTimeBucketFilter(bucket: TimeBucketFilter) = filterState.update { it.copy(timeBucket = bucket) }
+    fun setTimeBucketFilter(bucket: TimeBucketFilter) =
+        filterState.update { it.copy(timeBucket = bucket) }
 
     fun setWaitFilter(wait: WaitFilter) = filterState.update { it.copy(wait = wait) }
 
@@ -583,10 +628,18 @@ class ServiceDeskViewModel @Inject constructor(
         filterState.update { f ->
             when (chip.kind) {
                 FilterChipKind.SORT -> f.copy(sort = SortOption.ENTRY_OLDEST)
-                FilterChipKind.SECTION -> f.copy(sections = f.sections.filterNot { it.code == chip.payload }.toSet())
-                FilterChipKind.JOB_TYPE -> f.copy(jobTypes = f.jobTypes.filterNot { it.code == chip.payload }.toSet())
-                FilterChipKind.CUSTOMER_TYPE -> f.copy(customerTypes = f.customerTypes.filterNot { it.code == chip.payload }.toSet())
-                FilterChipKind.PLACE -> f.copy(places = f.places.filterNot { it.code == chip.payload }.toSet())
+                FilterChipKind.SECTION -> f.copy(sections = f.sections.filterNot { it.code == chip.payload }
+                    .toSet())
+
+                FilterChipKind.JOB_TYPE -> f.copy(jobTypes = f.jobTypes.filterNot { it.code == chip.payload }
+                    .toSet())
+
+                FilterChipKind.CUSTOMER_TYPE -> f.copy(customerTypes = f.customerTypes.filterNot { it.code == chip.payload }
+                    .toSet())
+
+                FilterChipKind.PLACE -> f.copy(places = f.places.filterNot { it.code == chip.payload }
+                    .toSet())
+
                 FilterChipKind.NO_PLACE -> f.copy(includeNoPlace = false)
                 FilterChipKind.DAYS -> f.copy(days = DaysFilter.ANY)
                 FilterChipKind.TIME -> f.copy(timeBucket = TimeBucketFilter.ANY)
@@ -599,6 +652,7 @@ class ServiceDeskViewModel @Inject constructor(
     }
 
     // ---------- Preferences ----------
+
     fun setThemePreset(preset: ThemePreset) {
         viewModelScope.launch { prefsRepository.setThemePreset(preset) }
     }
@@ -620,6 +674,7 @@ class ServiceDeskViewModel @Inject constructor(
     }
 
     // ---------- Backup / Restore / CSV / Customer Messaging ----------
+
     fun buildBackupJson(onReady: (String) -> Unit) {
         val carsSnapshot = uiState.value.allCars
         viewModelScope.launch {
@@ -686,6 +741,7 @@ class ServiceDeskViewModel @Inject constructor(
     }
 
     // ---------- Helpers ----------
+
     private suspend fun snapshotAndGet(): List<ServiceCar> {
         val current = carRepository.getAllCars()
         undoSnapshot = current
@@ -708,10 +764,24 @@ class ServiceDeskViewModel @Inject constructor(
             add(ActiveFilterChip("type-${it.code}", it.label, FilterChipKind.JOB_TYPE, it.code))
         }
         f.customerTypes.forEach {
-            add(ActiveFilterChip("cust-${it.code}", it.label, FilterChipKind.CUSTOMER_TYPE, it.code))
+            add(
+                ActiveFilterChip(
+                    "cust-${it.code}",
+                    it.label,
+                    FilterChipKind.CUSTOMER_TYPE,
+                    it.code
+                )
+            )
         }
         f.places.forEach {
-            add(ActiveFilterChip("place-${it.code}", "At ${it.label}", FilterChipKind.PLACE, it.code))
+            add(
+                ActiveFilterChip(
+                    "place-${it.code}",
+                    "At ${it.label}",
+                    FilterChipKind.PLACE,
+                    it.code
+                )
+            )
         }
         if (f.includeNoPlace) {
             add(ActiveFilterChip("no-place", "No place", FilterChipKind.NO_PLACE))
@@ -720,10 +790,22 @@ class ServiceDeskViewModel @Inject constructor(
             add(ActiveFilterChip("days", "Entered: ${f.days.label}", FilterChipKind.DAYS))
         }
         if (f.timeBucket != TimeBucketFilter.ANY) {
-            add(ActiveFilterChip("time", "In ${f.timeBucket.label.lowercase()}", FilterChipKind.TIME))
+            add(
+                ActiveFilterChip(
+                    "time",
+                    "In ${f.timeBucket.label.lowercase()}",
+                    FilterChipKind.TIME
+                )
+            )
         }
         if (f.wait != WaitFilter.ANY) {
-            add(ActiveFilterChip("wait", "Waiting ${f.wait.label.lowercase()}", FilterChipKind.WAIT))
+            add(
+                ActiveFilterChip(
+                    "wait",
+                    "Waiting ${f.wait.label.lowercase()}",
+                    FilterChipKind.WAIT
+                )
+            )
         }
         if (f.selectedDates.isNotEmpty()) {
             val label = if (f.selectedDates.size == 1) {
@@ -737,7 +819,13 @@ class ServiceDeskViewModel @Inject constructor(
             add(ActiveFilterChip("late", "Late only", FilterChipKind.LATE))
         }
         if (f.customerWaitingOnly) {
-            add(ActiveFilterChip("cust-waiting", "Customer waiting", FilterChipKind.CUSTOMER_WAITING))
+            add(
+                ActiveFilterChip(
+                    "cust-waiting",
+                    "Customer waiting",
+                    FilterChipKind.CUSTOMER_WAITING
+                )
+            )
         }
     }
 
