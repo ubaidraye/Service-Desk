@@ -24,7 +24,12 @@ class FormatCustomerMessageUseCase {
                 val billText = (car.finalAmount ?: car.estimatedAmount)?.let {
                     " Total bill: ${TimeFormatter.formatInr(it)}."
                 } ?: ""
-                "$greeting your car $plate$modelPart is ready for pickup!$billText Please visit the service desk whenever convenient."
+                val callToAction = if (WorkflowEngine.isCustomerWaitingActive(car)) {
+                    "Please meet us at the service desk whenever ready."
+                } else {
+                    "Please visit the service desk whenever convenient."
+                }
+                "$greeting your car $plate$modelPart is ready for pickup!$billText $callToAction"
             }
             car.steps.fi != null -> {
                 "$greeting service work on your car $plate$modelPart is complete and the invoice is being finalized. We will notify you once it is ready for delivery."

@@ -1,9 +1,12 @@
 package com.raye.servicedesk.ui.sheets
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -33,6 +36,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.LocalShipping
 import androidx.compose.material.icons.rounded.Person
@@ -266,7 +270,15 @@ fun AddCarIslandDialog(
                                             icon = { Icon(Icons.Rounded.Person, contentDescription = null) },
                                             selected = wizard.customerType == CustomerType.WALK_IN,
                                             onClick = {
-                                                onUpdateWizard { it.copy(customerType = CustomerType.WALK_IN, step = 2) }
+                                                onUpdateWizard {
+                                                    val keepHere = it.customerName.isNotBlank() ||
+                                                        it.phone.isNotBlank() ||
+                                                        it.isCustomerWaiting
+                                                    it.copy(
+                                                        customerType = CustomerType.WALK_IN,
+                                                        step = if (keepHere) 1 else 2
+                                                    )
+                                                }
                                             },
                                             modifier = Modifier.weight(1f)
                                         )
@@ -276,17 +288,104 @@ fun AddCarIslandDialog(
                                             icon = { Icon(Icons.Rounded.LocalShipping, contentDescription = null) },
                                             selected = wizard.customerType == CustomerType.PND,
                                             onClick = {
-                                                onUpdateWizard { it.copy(customerType = CustomerType.PND, step = 2) }
+                                                onUpdateWizard {
+                                                    it.copy(
+                                                        customerType = CustomerType.PND,
+                                                        isCustomerWaiting = false
+                                                    )
+                                                }
                                             },
                                             modifier = Modifier.weight(1f)
                                         )
+                                    }
+                                    AnimatedVisibility(
+                                        visible = wizard.customerType == CustomerType.PND,
+                                        enter = expandVertically(motion.defaultSpatialSpec()) + fadeIn(motion.fastEffectsSpec()),
+                                        exit = shrinkVertically(motion.defaultSpatialSpec()) + fadeOut(motion.fastEffectsSpec())
+                                    ) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            OutlinedTextField(
+                                                value = wizard.driverName,
+                                                onValueChange = { v -> onUpdateWizard { it.copy(driverName = v) } },
+                                                modifier = Modifier.fillMaxWidth(),
+                                                singleLine = true,
+                                                label = { Text("Driver name") },
+                                                leadingIcon = { Icon(Icons.Rounded.LocalShipping, contentDescription = null) },
+                                                keyboardOptions = KeyboardOptions(
+                                                    capitalization = KeyboardCapitalization.Words,
+                                                    imeAction = ImeAction.Next
+                                                ),
+                                                shape = RoundedCornerShape(14.dp)
+                                            )
+                                            OutlinedTextField(
+                                                value = wizard.driverPhone,
+                                                onValueChange = { v -> onUpdateWizard { it.copy(driverPhone = v) } },
+                                                modifier = Modifier.fillMaxWidth(),
+                                                singleLine = true,
+                                                label = { Text("Driver phone number") },
+                                                leadingIcon = { Icon(Icons.Rounded.Phone, contentDescription = null) },
+                                                keyboardOptions = KeyboardOptions(
+                                                    keyboardType = KeyboardType.Phone,
+                                                    imeAction = ImeAction.Next
+                                                ),
+                                                shape = RoundedCornerShape(14.dp)
+                                            )
+                                        }
+                                    }
+                                    AnimatedVisibility(
+                                        visible = wizard.customerType != CustomerType.PND,
+                                        enter = expandVertically(motion.defaultSpatialSpec()) + fadeIn(motion.fastEffectsSpec()),
+                                        exit = shrinkVertically(motion.defaultSpatialSpec()) + fadeOut(motion.fastEffectsSpec())
+                                    ) {
+                                        val isWaiting = wizard.isCustomerWaiting
+                                        Surface(
+                                            onClick = {
+                                                onUpdateWizard {
+                                                    it.copy(
+                                                        customerType = CustomerType.WALK_IN,
+                                                        isCustomerWaiting = !it.isCustomerWaiting
+                                                    )
+                                                }
+                                            },
+                                            shape = RoundedCornerShape(14.dp),
+                                            color = if (isWaiting) semantic.waitingContainer
+                                            else MaterialTheme.colorScheme.surfaceContainerLow,
+                                            contentColor = if (isWaiting) semantic.onWaitingContainer
+                                            else MaterialTheme.colorScheme.onSurface,
+                                            border = BorderStroke(
+                                                width = if (isWaiting) 1.5.dp else 1.dp,
+                                                color = if (isWaiting) semantic.waiting
+                                                else MaterialTheme.colorScheme.outlineVariant
+                                            ),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                Icon(
+                                                    Icons.Rounded.HourglassTop,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(18.dp),
+                                                    tint = if (isWaiting) semantic.waiting
+                                                    else MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                                Text(
+                                                    text = if (isWaiting) "Customer waiting (priority)" else "Customer waiting at desk?",
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    fontWeight = if (isWaiting) FontWeight.Bold else FontWeight.Medium
+                                                )
+                                            }
+                                        }
                                     }
                                     OutlinedTextField(
                                         value = wizard.customerName,
                                         onValueChange = { v -> onUpdateWizard { it.copy(customerName = v) } },
                                         modifier = Modifier.fillMaxWidth(),
                                         singleLine = true,
-                                        label = { Text("Name (optional)") },
+                                        label = { Text("Customer name (optional)") },
+                                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                                         shape = RoundedCornerShape(14.dp)
                                     )
                                     OutlinedTextField(
@@ -294,7 +393,7 @@ fun AddCarIslandDialog(
                                         onValueChange = { v -> onUpdateWizard { it.copy(phone = v) } },
                                         modifier = Modifier.fillMaxWidth(),
                                         singleLine = true,
-                                        label = { Text("Phone (optional, for calls / WhatsApp)") },
+                                        label = { Text("Customer phone (optional, for calls / WhatsApp)") },
                                         leadingIcon = { Icon(Icons.Rounded.Phone, contentDescription = null) },
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                                         shape = RoundedCornerShape(14.dp)
@@ -462,7 +561,17 @@ fun AddCarIslandDialog(
                                         NumberPlateBadge(plate = normalizedPlate, size = PlateSize.COMPACT)
                                         Text(
                                             text = buildList {
-                                                add(if (wizard.customerType == CustomerType.PND) "PnD driver" else "Walk-in")
+                                                when {
+                                                    wizard.customerType == CustomerType.PND -> {
+                                                        add(
+                                                            if (wizard.driverName.isNotBlank()) {
+                                                                "PnD driver (${wizard.driverName.trim()})"
+                                                            } else "PnD driver"
+                                                        )
+                                                    }
+                                                    wizard.isCustomerWaiting -> add("Walk-in · Waiting")
+                                                    else -> add("Walk-in")
+                                                }
                                                 if (wizard.model.isNotBlank()) add(wizard.model)
                                             }.joinToString(" · "),
                                             style = MaterialTheme.typography.bodySmall,

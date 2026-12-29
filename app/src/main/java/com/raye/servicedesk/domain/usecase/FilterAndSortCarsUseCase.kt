@@ -34,6 +34,7 @@ class FilterAndSortCarsUseCase {
                 return@filter false
             }
             if (filter.lateOnly && !WorkflowEngine.isLate(car, nowMillis)) return@filter false
+            if (filter.customerWaitingOnly && !WorkflowEngine.isCustomerWaitingActive(car)) return@filter false
             if (filter.sections.isNotEmpty() && WorkflowEngine.nextAction(car).section !in filter.sections) {
                 return@filter false
             }
@@ -69,9 +70,11 @@ class FilterAndSortCarsUseCase {
             if (lowerQuery.isNotEmpty()) {
                 val hit = (normQuery.isNotEmpty() && car.plate.contains(normQuery)) ||
                     car.customerName.lowercase().contains(lowerQuery) ||
+                    car.driverName.lowercase().contains(lowerQuery) ||
                     car.jobCardNo.lowercase().contains(lowerQuery) ||
                     car.model.lowercase().contains(lowerQuery) ||
                     car.phone.contains(lowerQuery) ||
+                    car.driverPhone.contains(lowerQuery) ||
                     car.visitId.lowercase().contains(lowerQuery)
                 if (!hit) return@filter false
             }
@@ -86,10 +89,14 @@ class FilterAndSortCarsUseCase {
     }
 
     private fun comparatorFor(sort: SortOption): Comparator<ServiceCar> = when (sort) {
-        SortOption.ENTRY_OLDEST -> compareBy { it.timeIn }
+        SortOption.ENTRY_OLDEST -> compareByDescending<ServiceCar> {
+            WorkflowEngine.isCustomerWaitingActive(it)
+        }.thenBy { it.timeIn }
         SortOption.ENTRY_NEWEST -> compareByDescending { it.timeIn }
         SortOption.IDLE -> compareBy { WorkflowEngine.nextAction(it).sinceTimestamp }
-        SortOption.RANK -> compareBy({ WorkflowEngine.rank(it) }, { it.timeIn })
+        SortOption.RANK -> compareByDescending<ServiceCar> {
+            WorkflowEngine.isCustomerWaitingActive(it)
+        }.thenBy { WorkflowEngine.rank(it) }.thenBy { it.timeIn }
         SortOption.PROMISED -> compareBy({ it.promisedAt ?: Long.MAX_VALUE }, { it.timeIn })
         SortOption.PLACE -> compareBy({ placeIndex(it) }, { it.timeIn })
         SortOption.PLATE -> compareBy { it.plate }

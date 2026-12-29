@@ -74,9 +74,10 @@ object WorkflowEngine {
 
         for (item in car.additionalWork) {
             if (item.status == AdditionalWorkStatus.FOUND) {
+                val prompt = if (isCustomerWaitingActive(car)) "Speak to customer" else "Call customer"
                 return NextActionInfo(
                     section = BoardSection.NEEDS_ME,
-                    label = "Call customer: ${item.what}",
+                    label = "$prompt: ${item.what}",
                     actions = listOf(
                         CarAction.SetAdditionalStatus(item.id, AdditionalWorkStatus.APPROVED, "Approved", isPrimary = true),
                         CarAction.SetAdditionalStatus(item.id, AdditionalWorkStatus.DECLINED, "Declined"),
@@ -145,10 +146,14 @@ object WorkflowEngine {
         }
 
         if (s.hand == null) {
-            val who = if (car.customerType == CustomerType.PND) "Driver" else "Customer"
+            val label = when {
+                isCustomerWaitingActive(car) -> "Waiting customer pickup"
+                car.customerType == CustomerType.PND -> "Driver pickup"
+                else -> "Customer pickup"
+            }
             return NextActionInfo(
                 section = BoardSection.WAITING,
-                label = "$who pickup",
+                label = label,
                 actions = listOf(
                     CarAction.ToggleStep(WorkflowStep.HAND, "Handed over", isPrimary = true)
                 ),
@@ -187,6 +192,14 @@ object WorkflowEngine {
             else -> 15
         }
     }
+
+    fun isCustomerWaitingActive(car: ServiceCar): Boolean =
+        car.isCustomerWaiting && car.customerType == CustomerType.WALK_IN && !car.isDelivered
+
+    fun driverSummary(car: ServiceCar): String = buildList {
+        if (car.driverName.isNotBlank()) add(car.driverName.trim())
+        if (car.driverPhone.isNotBlank()) add(car.driverPhone.trim())
+    }.joinToString(" · ")
 
     fun isLate(car: ServiceCar, nowMillis: Long = System.currentTimeMillis()): Boolean {
         val prom = car.promisedAt ?: return false

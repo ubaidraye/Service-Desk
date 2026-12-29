@@ -19,6 +19,7 @@ data class WorkshopStats(
     val workshopCount: Int,
     val lateCount: Int,
     val onTimeOpenCount: Int,
+    val customerWaitingCount: Int = 0,
     val pendingAccountsCopies: Int,
     val pendingApprovals: Int,
     val pendingPartsToBook: Int,

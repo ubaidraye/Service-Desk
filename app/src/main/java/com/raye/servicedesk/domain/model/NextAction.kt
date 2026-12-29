@@ -66,6 +66,7 @@ data class FilterState(
     val timeBucket: TimeBucketFilter = TimeBucketFilter.ANY,
     val wait: WaitFilter = WaitFilter.ANY,
     val lateOnly: Boolean = false,
+    val customerWaitingOnly: Boolean = false,
     val selectedDates: Set<String> = emptySet()
 ) {
     val activeChipCount: Int
@@ -79,5 +80,6 @@ data class FilterState(
             (if (timeBucket != TimeBucketFilter.ANY) 1 else 0) +
             (if (wait != WaitFilter.ANY) 1 else 0) +
             (if (selectedDates.isNotEmpty()) 1 else 0) +
-            (if (lateOnly) 1 else 0)
+            (if (lateOnly) 1 else 0) +
+            (if (customerWaitingOnly) 1 else 0)
 }

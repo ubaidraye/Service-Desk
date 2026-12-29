@@ -2,7 +2,12 @@ package com.raye.servicedesk.ui.sheets
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,6 +36,8 @@ import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.HourglassTop
+import androidx.compose.material.icons.rounded.LocalShipping
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material3.Button
@@ -98,6 +105,7 @@ fun CarDetailSheet(
     nowMillis: Long,
     onSetJobType: (JobType) -> Unit,
     onSetCustomerType: (CustomerType) -> Unit,
+    onSetCustomerWaiting: (Boolean) -> Unit,
     onSetFuelLevel: (FuelLevel) -> Unit,
     onSetPaymentMode: (PaymentMode) -> Unit,
     onSetPromisedAt: (Long?) -> Unit,
@@ -120,6 +128,8 @@ fun CarDetailSheet(
     // Local synchronous text buffers prevent async Room emissions from resetting cursor position or dropping characters.
     var customerNameText by remember(car.id) { mutableStateOf(car.customerName) }
     var phoneText by remember(car.id) { mutableStateOf(car.phone) }
+    var driverNameText by remember(car.id) { mutableStateOf(car.driverName) }
+    var driverPhoneText by remember(car.id) { mutableStateOf(car.driverPhone) }
     var jobCardNoText by remember(car.id) { mutableStateOf(car.jobCardNo) }
     var odometerText by remember(car.id) { mutableStateOf(car.odometerKm?.toString() ?: "") }
     var modelText by remember(car.id) { mutableStateOf(car.model) }
@@ -139,6 +149,8 @@ fun CarDetailSheet(
         return car.copy(
             customerName = customerNameText,
             phone = phoneText,
+            driverName = driverNameText,
+            driverPhone = driverPhoneText,
             jobCardNo = jobCardNoText.trim(),
             odometerKm = odoSnap,
             model = modelText,
@@ -157,6 +169,8 @@ fun CarDetailSheet(
             current.copy(
                 customerName = snap.customerName,
                 phone = snap.phone,
+                driverName = snap.driverName,
+                driverPhone = snap.driverPhone,
                 jobCardNo = snap.jobCardNo,
                 odometerKm = snap.odometerKm,
                 model = snap.model,
@@ -172,6 +186,8 @@ fun CarDetailSheet(
         if (!hasPendingTextEdits) {
             customerNameText = car.customerName
             phoneText = car.phone
+            driverNameText = car.driverName
+            driverPhoneText = car.driverPhone
             jobCardNoText = car.jobCardNo
             odometerText = car.odometerKm?.toString() ?: ""
             modelText = car.model
@@ -185,6 +201,8 @@ fun CarDetailSheet(
     LaunchedEffect(
         customerNameText,
         phoneText,
+        driverNameText,
+        driverPhoneText,
         jobCardNoText,
         odometerText,
         modelText,
@@ -251,6 +269,31 @@ fun CarDetailSheet(
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
+                    if (WorkflowEngine.isCustomerWaitingActive(car)) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = semantic.waitingContainer
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    Icons.Rounded.HourglassTop,
+                                    contentDescription = null,
+                                    tint = semantic.waiting,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = "Customer waiting",
+                                    color = semantic.onWaitingContainer,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
                 }
                 IconButton(onClick = handleDismiss) {
                     Icon(Icons.Rounded.Close, contentDescription = "Close")
@@ -311,6 +354,41 @@ fun CarDetailSheet(
                 }
             }
 
+            if (car.customerType == CustomerType.PND && driverPhoneText.isNotBlank()) {
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            flushTextEdits()
+                            val intent = Intent(Intent.ACTION_DIAL, "tel:$driverPhoneText".toUri())
+                            runCatching { context.startActivity(intent) }
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Rounded.LocalShipping, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (driverNameText.isNotBlank()) "Call ${driverNameText.trim()}" else "Call driver")
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            flushTextEdits()
+                            val cleanPhone = driverPhoneText.filter { it.isDigit() }.let {
+                                if (it.length == 10) "91$it" else it
+                            }
+                            val url = "https://wa.me/$cleanPhone"
+                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }
+                        },
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(Icons.AutoMirrored.Rounded.Chat, contentDescription = "WhatsApp driver", modifier = Modifier.size(16.dp))
+                    }
+                }
+            }
+
             // Job type & Customer type
             SectionLabel("Job")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -323,6 +401,49 @@ fun CarDetailSheet(
                 CustomerType.entries.forEach { cust ->
                     ExpressivePill(cust.label, car.customerType == cust, { onSetCustomerType(cust) })
                 }
+                if (car.customerType == CustomerType.WALK_IN) {
+                    ExpressivePill(
+                        label = "Customer waiting",
+                        selected = car.isCustomerWaiting,
+                        onClick = { onSetCustomerWaiting(!car.isCustomerWaiting) }
+                    )
+                }
+            }
+
+            AnimatedVisibility(
+                visible = car.customerType == CustomerType.PND,
+                enter = expandVertically(motion.defaultSpatialSpec()) + fadeIn(motion.fastEffectsSpec()),
+                exit = shrinkVertically(motion.defaultSpatialSpec()) + fadeOut(motion.fastEffectsSpec())
+            ) {
+                Row(
+                    modifier = Modifier.padding(top = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = driverNameText,
+                        onValueChange = { v ->
+                            driverNameText = v
+                            hasPendingTextEdits = true
+                        },
+                        label = { Text("Driver name") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = driverPhoneText,
+                        onValueChange = { v ->
+                            driverPhoneText = v
+                            hasPendingTextEdits = true
+                        },
+                        label = { Text("Driver phone") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
 
             Spacer(Modifier.height(10.dp))
@@ -333,7 +454,7 @@ fun CarDetailSheet(
                         customerNameText = v
                         hasPendingTextEdits = true
                     },
-                    label = { Text(if (car.customerType == CustomerType.PND) "Driver name" else "Customer name") },
+                    label = { Text("Customer name") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                     shape = RoundedCornerShape(14.dp),
@@ -345,7 +466,7 @@ fun CarDetailSheet(
                         phoneText = v
                         hasPendingTextEdits = true
                     },
-                    label = { Text("Phone") },
+                    label = { Text("Customer phone") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     shape = RoundedCornerShape(14.dp),

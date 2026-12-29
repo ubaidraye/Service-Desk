@@ -134,6 +134,9 @@ class CsvImportExportUseCase {
         val colourCol = col("colour", "color")
         val nameCol = col("customer name", "customer", "driver")
         val phoneCol = col("phone")
+        val driverNameCol = col("driver name")
+        val driverPhoneCol = col("driver phone", "driver number")
+        val customerWaitingCol = col("customer waiting")
         val jcNoCol = col("job card no", "job card number")
         val svcCol = col("service", "job type")
         val tinCol = col("time in", "gate in")
@@ -240,13 +243,19 @@ class CsvImportExportUseCase {
             val svc = cell(svcCol).lowercase()
             val note = cell(noteCol)
             val noteLower = note.lowercase()
+            val driverName = cell(driverNameCol)
+            val driverPhone = cell(driverPhoneCol)
             val jobType = when {
                 Regex("body").containsMatchIn("$svc $noteLower") -> JobType.BODY
                 Regex("only\\s*3m").containsMatchIn(noteLower) || svc.startsWith("3m") -> JobType.THREE_M
                 Regex("free|coupon").containsMatchIn("$svc $noteLower") -> JobType.COUPON
                 else -> JobType.PAID
             }
-            val customerType = if (Regex("pick\\s*up|drop|pnd").containsMatchIn(noteLower)) {
+            val customerType = if (
+                driverName.isNotBlank() ||
+                driverPhone.isNotBlank() ||
+                Regex("pick\\s*up|drop|pnd").containsMatchIn(noteLower)
+            ) {
                 CustomerType.PND
             } else CustomerType.WALK_IN
 
@@ -265,6 +274,10 @@ class CsvImportExportUseCase {
                 "${TimeFormatter.visitIdDatePrefix(date)}-${TimeFormatter.pad2(added + 1)}"
             }
 
+            val customerWaitingRaw = cell(customerWaitingCol).lowercase()
+            val isCustomerWaiting = customerType == CustomerType.WALK_IN &&
+                customerWaitingRaw in setOf("yes", "true", "1", "waiting")
+
             working.add(
                 ServiceCar(
                     id = UUID.randomUUID().toString(),
@@ -276,6 +289,9 @@ class CsvImportExportUseCase {
                     customerType = customerType,
                     customerName = cell(nameCol),
                     phone = cell(phoneCol),
+                    driverName = driverName,
+                    driverPhone = driverPhone,
+                    isCustomerWaiting = isCustomerWaiting,
                     jobCardNo = cell(jcNoCol),
                     promisedAt = t(promCol),
                     model = cell(modelCol),
@@ -308,6 +324,7 @@ class CsvImportExportUseCase {
 
         val header = listOf(
             "Visit ID", "Date", "Car number", "Model", "Colour", "Service", "Customer", "Phone",
+            "Driver name", "Driver phone", "Customer waiting",
             "Job card no", "Time in", "Promised", "Status", "Current place",
             "Inventory done", "Job card done", "Final inspection done", "Delivered done",
             "Place moves", "Estimated INR", "Final INR", "Payment mode", "Note"
@@ -331,6 +348,9 @@ class CsvImportExportUseCase {
                 car.type.label,
                 car.customerName.ifEmpty { car.customerType.label },
                 car.phone,
+                car.driverName,
+                car.driverPhone,
+                if (car.isCustomerWaiting) "Yes" else "",
                 car.jobCardNo,
                 fmtTs(car.timeIn),
                 fmtTs(car.promisedAt),

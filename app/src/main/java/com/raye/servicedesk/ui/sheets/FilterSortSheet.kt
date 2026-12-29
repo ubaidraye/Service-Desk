@@ -51,6 +51,7 @@ fun FilterSortSheet(
     onSetTimeBucket: (TimeBucketFilter) -> Unit,
     onSetWait: (WaitFilter) -> Unit,
     onToggleLateOnly: () -> Unit,
+    onToggleCustomerWaitingOnly: () -> Unit,
     onReset: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -133,6 +134,7 @@ fun FilterSortSheet(
                 SectionLabel("Other")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     ExpressivePill("Late only", filter.lateOnly, onToggleLateOnly)
+                    ExpressivePill("Customer waiting", filter.customerWaitingOnly, onToggleCustomerWaitingOnly)
                 }
                 Spacer(Modifier.height(14.dp))
             }

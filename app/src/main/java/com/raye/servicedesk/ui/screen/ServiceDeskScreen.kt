@@ -422,6 +422,7 @@ fun ServiceDeskScreen(
                 nowMillis = state.nowMillis,
                 onSetJobType = { viewModel.setJobType(car.id, it) },
                 onSetCustomerType = { viewModel.setCustomerType(car.id, it) },
+                onSetCustomerWaiting = { viewModel.setCustomerWaiting(car.id, it) },
                 onSetFuelLevel = { viewModel.setFuelLevel(car.id, it) },
                 onSetPaymentMode = { viewModel.setPaymentMode(car.id, it) },
                 onSetPromisedAt = { viewModel.setPromisedAt(car.id, it) },
@@ -462,6 +463,7 @@ fun ServiceDeskScreen(
             onSetTimeBucket = viewModel::setTimeBucketFilter,
             onSetWait = viewModel::setWaitFilter,
             onToggleLateOnly = viewModel::toggleLateOnly,
+            onToggleCustomerWaitingOnly = viewModel::toggleCustomerWaitingOnly,
             onReset = viewModel::resetFilters,
             onDismiss = viewModel::dismissSheet
         )

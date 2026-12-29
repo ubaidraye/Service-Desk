@@ -33,6 +33,7 @@ class ComputeWorkshopStatsUseCase {
 
         val lateCount = openCars.count { WorkflowEngine.isLate(it, nowMillis) }
         val onTimeOpen = openCars.count { it.promisedAt != null && !WorkflowEngine.isLate(it, nowMillis) }
+        val customerWaitingCount = openCars.count { WorkflowEngine.isCustomerWaitingActive(it) }
         val pendingAccounts = cars.count { it.isDelivered && it.steps.acc == null }
 
         val pendingApprovals = openCars.sumOf { car ->
@@ -78,6 +79,7 @@ class ComputeWorkshopStatsUseCase {
             workshopCount = workshop,
             lateCount = lateCount,
             onTimeOpenCount = onTimeOpen,
+            customerWaitingCount = customerWaitingCount,
             pendingAccountsCopies = pendingAccounts,
             pendingApprovals = pendingApprovals,
             pendingPartsToBook = pendingPartsToBook,

@@ -107,6 +107,7 @@ fun ShiftSummarySheet(
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     QueueRow("Needs me now", stats.needsMeCount, semantic.needsMe)
+                    QueueRow("Customers waiting", stats.customerWaitingCount, semantic.waiting)
                     QueueRow("Pending customer approvals", stats.pendingApprovals, semantic.waiting)
                     QueueRow("Approved — book part", stats.pendingPartsToBook, semantic.needsMe)
                     QueueRow("Waiting on parts manager", stats.awaitingPartsCount, semantic.waiting)

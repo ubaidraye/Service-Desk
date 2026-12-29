@@ -15,7 +15,10 @@ data class AddCarWizardState(
     val model: String = "",
     val colour: String = "",
     val phone: String = "",
-    val customerName: String = ""
+    val customerName: String = "",
+    val driverName: String = "",
+    val driverPhone: String = "",
+    val isCustomerWaiting: Boolean = false
 )
 
 sealed interface ActiveSheet {
@@ -38,7 +41,7 @@ data class ActiveFilterChip(
 )
 
 enum class FilterChipKind {
-    SORT, SECTION, JOB_TYPE, CUSTOMER_TYPE, PLACE, NO_PLACE, DAYS, TIME, WAIT, DATES, LATE
+    SORT, SECTION, JOB_TYPE, CUSTOMER_TYPE, PLACE, NO_PLACE, DAYS, TIME, WAIT, DATES, LATE, CUSTOMER_WAITING
 }
 
 data class ToastMessage(
@@ -65,6 +68,7 @@ data class ServiceDeskUiState(
         workshopCount = 0,
         lateCount = 0,
         onTimeOpenCount = 0,
+        customerWaitingCount = 0,
         pendingAccountsCopies = 0,
         pendingApprovals = 0,
         pendingPartsToBook = 0,

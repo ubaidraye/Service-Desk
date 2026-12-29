@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Warning
@@ -245,6 +246,7 @@ private fun HeroCarCard(
     val accent = sectionAccentColor(next.section)
     val semantic = ServiceDeskThemeTokens.semantic
     val isLate = WorkflowEngine.isLate(car, nowMillis)
+    val isCustomerWaiting = WorkflowEngine.isCustomerWaitingActive(car)
     val swatchHex = CarCatalog.colourHexFor(car.colour)
     val heroBaseColor = swatchHex?.let { Color(it) } ?: MaterialTheme.colorScheme.surfaceContainerHighest
     val onHeroMuted = if (heroBaseColor.luminance() > 0.45f) {
@@ -256,8 +258,14 @@ private fun HeroCarCard(
     val metadata = buildList {
         if (car.model.isNotBlank()) add("Model" to car.model)
         if (car.colour.isNotBlank()) add("Colour" to car.colour)
-        val personLabel = if (car.customerType == CustomerType.PND) "Driver" else "Customer"
-        add(personLabel to car.customerName.ifBlank { car.customerType.label })
+        if (isCustomerWaiting) add("Priority" to "Customer waiting")
+        if (car.customerName.isNotBlank() || car.customerType != CustomerType.PND) {
+            add("Customer" to car.customerName.ifBlank { car.customerType.label })
+        }
+        if (car.customerType == CustomerType.PND) {
+            val driverInfo = WorkflowEngine.driverSummary(car)
+            add("Driver" to driverInfo.ifBlank { "Not added" })
+        }
         if (car.jobCardNo.isNotBlank()) add("Job card" to "#${car.jobCardNo}")
         val inLabel = "${TimeFormatter.dateTimeShort(car.timeIn)}${
             if (car.isDelivered) "" else " (${TimeFormatter.ago(car.timeIn, nowMillis)} ago)"
@@ -361,6 +369,31 @@ private fun HeroCarCard(
                     itemVerticalAlignment = Alignment.CenterVertically
                 ) {
                     JobTypeBadge(type = car.type)
+                    if (isCustomerWaiting) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = semantic.waitingContainer
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.HourglassTop,
+                                    contentDescription = null,
+                                    tint = semantic.waiting,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = "Customer waiting",
+                                    color = semantic.onWaitingContainer,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }
+                        }
+                    }
                     if (next.section != BoardSection.DONE) {
                         PlaceChip(
                             label = car.place?.label ?: "Set place",
@@ -508,6 +541,7 @@ private fun CompactCarCard(
     val accent = sectionAccentColor(next.section)
     val semantic = ServiceDeskThemeTokens.semantic
     val isLate = WorkflowEngine.isLate(car, nowMillis)
+    val isCustomerWaiting = WorkflowEngine.isCustomerWaitingActive(car)
     val swatchHex = CarCatalog.colourHexFor(car.colour)
 
     Surface(
@@ -572,7 +606,11 @@ private fun CompactCarCard(
                         )
                         val infoLine = buildList {
                             if (car.model.isNotBlank()) add(car.model)
-                            if (car.customerName.isNotBlank()) add(car.customerName)
+                            if (car.customerName.isNotBlank()) {
+                                add(car.customerName)
+                            } else if (car.customerType == CustomerType.PND && car.driverName.isNotBlank()) {
+                                add("Driver: ${car.driverName}")
+                            }
                             add(TimeFormatter.ago(next.sinceTimestamp, nowMillis))
                         }.joinToString(" · ")
                         Text(
@@ -607,6 +645,31 @@ private fun CompactCarCard(
                 ) {
                     if (next.section != BoardSection.DONE) {
                         PlaceChip(label = car.place?.label ?: "Set place", onClick = onOpenPlace)
+                    }
+                    if (isCustomerWaiting) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = semantic.waitingContainer
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.HourglassTop,
+                                    contentDescription = null,
+                                    tint = semantic.waiting,
+                                    modifier = Modifier.size(11.dp)
+                                )
+                                Text(
+                                    text = "Waiting",
+                                    color = semantic.onWaitingContainer,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }
+                        }
                     }
                     if (isLate && car.promisedAt != null) {
                         Text(

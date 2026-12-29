@@ -248,6 +248,7 @@ class ServiceDeskViewModel @Inject constructor(
                 val now = System.currentTimeMillis()
                 val today = TimeFormatter.todayKey(now)
                 val vid = WorkflowEngine.nextVisitId(all, today)
+                val resolvedCustomerType = w.customerType ?: CustomerType.WALK_IN
                 val car = ServiceCar(
                     id = UUID.randomUUID().toString(),
                     visitId = vid,
@@ -255,9 +256,12 @@ class ServiceDeskViewModel @Inject constructor(
                     entryDate = today,
                     timeIn = now,
                     type = JobType.PAID,
-                    customerType = w.customerType ?: CustomerType.WALK_IN,
+                    customerType = resolvedCustomerType,
                     customerName = w.customerName.trim(),
                     phone = w.phone.trim(),
+                    driverName = if (resolvedCustomerType == CustomerType.PND) w.driverName.trim() else "",
+                    driverPhone = if (resolvedCustomerType == CustomerType.PND) w.driverPhone.trim() else "",
+                    isCustomerWaiting = resolvedCustomerType == CustomerType.WALK_IN && w.isCustomerWaiting,
                     brand = w.brand.ifBlank { "Honda" },
                     model = w.model.trim(),
                     colour = w.colour.trim(),
@@ -331,7 +335,21 @@ class ServiceDeskViewModel @Inject constructor(
         updateCar(carId, recordUndo = true) { it.copy(type = type, updatedAt = System.currentTimeMillis()) }
 
     fun setCustomerType(carId: String, type: CustomerType) =
-        updateCar(carId, recordUndo = true) { it.copy(customerType = type, updatedAt = System.currentTimeMillis()) }
+        updateCar(carId, recordUndo = true) {
+            it.copy(
+                customerType = type,
+                isCustomerWaiting = if (type == CustomerType.PND) false else it.isCustomerWaiting,
+                updatedAt = System.currentTimeMillis()
+            )
+        }
+
+    fun setCustomerWaiting(carId: String, waiting: Boolean) =
+        updateCar(carId, recordUndo = true) {
+            it.copy(
+                isCustomerWaiting = waiting && it.customerType == CustomerType.WALK_IN,
+                updatedAt = System.currentTimeMillis()
+            )
+        }
 
     fun setFuelLevel(carId: String, level: FuelLevel) =
         updateCar(carId) { it.copy(fuelLevel = level, updatedAt = System.currentTimeMillis()) }
@@ -469,6 +487,10 @@ class ServiceDeskViewModel @Inject constructor(
 
     fun toggleLateOnly() = filterState.update { it.copy(lateOnly = !it.lateOnly) }
 
+    fun toggleCustomerWaitingOnly() = filterState.update {
+        it.copy(customerWaitingOnly = !it.customerWaitingOnly)
+    }
+
     fun toggleDateFilter(dateKey: String) = filterState.update {
         it.copy(
             selectedDates = if (dateKey in it.selectedDates) {
@@ -499,6 +521,7 @@ class ServiceDeskViewModel @Inject constructor(
                 FilterChipKind.WAIT -> f.copy(wait = WaitFilter.ANY)
                 FilterChipKind.DATES -> f.copy(selectedDates = emptySet())
                 FilterChipKind.LATE -> f.copy(lateOnly = false)
+                FilterChipKind.CUSTOMER_WAITING -> f.copy(customerWaitingOnly = false)
             }
         }
     }
@@ -624,6 +647,9 @@ class ServiceDeskViewModel @Inject constructor(
         }
         if (f.lateOnly) {
             add(ActiveFilterChip("late", "Late only", FilterChipKind.LATE))
+        }
+        if (f.customerWaitingOnly) {
+            add(ActiveFilterChip("cust-waiting", "Customer waiting", FilterChipKind.CUSTOMER_WAITING))
         }
     }
 

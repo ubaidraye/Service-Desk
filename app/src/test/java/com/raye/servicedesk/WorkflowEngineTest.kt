@@ -26,7 +26,10 @@ class WorkflowEngineTest {
         steps: WorkflowSteps = WorkflowSteps(),
         addl: List<AdditionalWork> = emptyList(),
         place: WorkshopPlace? = WorkshopPlace.G,
-        promisedAt: Long? = null
+        promisedAt: Long? = null,
+        driverName: String = "",
+        driverPhone: String = "",
+        isCustomerWaiting: Boolean = false
     ) = ServiceCar(
         id = "c1",
         visitId = "261225-01",
@@ -35,6 +38,9 @@ class WorkflowEngineTest {
         timeIn = 1_000L,
         type = type,
         customerType = cust,
+        driverName = driverName,
+        driverPhone = driverPhone,
+        isCustomerWaiting = isCustomerWaiting,
         promisedAt = promisedAt,
         place = place,
         additionalWork = addl,
@@ -155,5 +161,37 @@ class WorkflowEngineTest {
         assertFalse(WorkflowEngine.isLate(car, nowMillis = 8_000L))
         val delivered = car.copy(steps = WorkflowSteps(hand = 9_000L))
         assertFalse(WorkflowEngine.isLate(delivered, nowMillis = 12_000L))
+    }
+
+    @Test
+    fun customerWaitingLogicAndDriverSummary() {
+        val waitingOpen = baseCar(
+            cust = CustomerType.WALK_IN,
+            isCustomerWaiting = true,
+            steps = WorkflowSteps(inv = 2_000L, jc = 3_000L),
+            addl = listOf(AdditionalWork("a1", "Brake pads", AdditionalWorkStatus.FOUND, 4_000L))
+        )
+        assertTrue(WorkflowEngine.isCustomerWaitingActive(waitingOpen))
+        assertTrue(WorkflowEngine.nextAction(waitingOpen).label.startsWith("Speak to customer:"))
+
+        val waitingReady = waitingOpen.copy(
+            additionalWork = emptyList(),
+            steps = WorkflowSteps(inv = 2_000L, jc = 3_000L, fi = 5_000L, close = 6_000L)
+        )
+        assertEquals("Waiting customer pickup", WorkflowEngine.nextAction(waitingReady).label)
+
+        val waitingDelivered = waitingReady.copy(steps = waitingReady.steps.copy(hand = 7_000L))
+        assertFalse(WorkflowEngine.isCustomerWaitingActive(waitingDelivered))
+
+        val pndWithFlag = baseCar(
+            cust = CustomerType.PND,
+            isCustomerWaiting = true,
+            driverName = "Mahesh",
+            driverPhone = "9890123456"
+        )
+        assertFalse(WorkflowEngine.isCustomerWaitingActive(pndWithFlag))
+        assertEquals("Mahesh · 9890123456", WorkflowEngine.driverSummary(pndWithFlag))
+        assertEquals("Mahesh", WorkflowEngine.driverSummary(pndWithFlag.copy(driverPhone = "")))
+        assertEquals("", WorkflowEngine.driverSummary(baseCar(cust = CustomerType.PND)))
     }
 }
