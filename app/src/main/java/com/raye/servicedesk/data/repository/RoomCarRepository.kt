@@ -41,12 +41,12 @@ class RoomCarRepository @Inject constructor(
     }
 
     override suspend fun seedIfEmpty() {
-        // Guard on the persisted hasSeeded flag so samples are seeded exactly once,
-        // not on every app restart (or after the user clears them).
+        // Single-pass seed: check both the hasSeeded flag and DB emptiness in one pass.
+        // If already seeded, return immediately without touching the database.
         val prefs = preferencesRepository.preferences.first()
-        if (prefs.hasSeeded) {
-            return
-        }
+        if (prefs.hasSeeded) return
+
+        // Only hit the DB if we haven't seeded yet.
         if (dao.count() == 0) {
             dao.upsertAll(SampleCarsProvider.buildSamples().map(CarMapper::toEntity))
         }
