@@ -15,7 +15,6 @@ import com.raye.servicedesk.domain.repository.PreferencesRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -43,30 +42,33 @@ class DataStorePreferencesRepository @Inject constructor(
         val HAS_SEEDED = booleanPreferencesKey("has_seeded")
     }
 
-    override val preferences: Flow<AppPreferences> = context.serviceDeskDataStore.data.map { prefs ->
-        val drivers = prefs[Keys.SAVED_DRIVERS]?.let { raw ->
-            runCatching { json.decodeFromString<List<DriverRecord>>(raw) }.getOrDefault(emptyList())
-        } ?: emptyList()
+    override val preferences: Flow<AppPreferences> =
+        context.serviceDeskDataStore.data.map { prefs ->
+            val drivers = prefs[Keys.SAVED_DRIVERS]?.let { raw ->
+                runCatching { json.decodeFromString<List<DriverRecord>>(raw) }.getOrDefault(
+                    emptyList()
+                )
+            } ?: emptyList()
 
-        AppPreferences(
-            themePreset = prefs[Keys.THEME_PRESET]
-                ?.let { name -> ThemePreset.entries.firstOrNull { it.name == name } }
-                ?: ThemePreset.SIGNAL_MOTORSPORT,
-            themeMode = prefs[Keys.THEME_MODE]
-                ?.let { name -> ThemeMode.entries.firstOrNull { it.name == name } }
-                ?: ThemeMode.SYSTEM,
-            cardDensity = prefs[Keys.CARD_DENSITY]
-                ?.let { name -> CardDensity.entries.firstOrNull { it.name == name } }
-                ?: CardDensity.HERO,
-            useExpressiveMotion = prefs[Keys.EXPRESSIVE_MOTION] ?: true,
-            activeTab = prefs[Keys.ACTIVE_TAB]
-                ?.let { code -> BoardSection.entries.firstOrNull { it.code == code } }
-                ?: BoardSection.NEEDS_ME,
-            showQuickActionsOnCard = prefs[Keys.SHOW_QUICK_ACTIONS] ?: true,
-            savedDrivers = drivers,
-            hasSeeded = prefs[Keys.HAS_SEEDED] ?: false
-        )
-    }
+            AppPreferences(
+                themePreset = prefs[Keys.THEME_PRESET]
+                    ?.let { name -> ThemePreset.entries.firstOrNull { it.name == name } }
+                    ?: ThemePreset.SIGNAL_MOTORSPORT,
+                themeMode = prefs[Keys.THEME_MODE]
+                    ?.let { name -> ThemeMode.entries.firstOrNull { it.name == name } }
+                    ?: ThemeMode.SYSTEM,
+                cardDensity = prefs[Keys.CARD_DENSITY]
+                    ?.let { name -> CardDensity.entries.firstOrNull { it.name == name } }
+                    ?: CardDensity.HERO,
+                useExpressiveMotion = prefs[Keys.EXPRESSIVE_MOTION] ?: true,
+                activeTab = prefs[Keys.ACTIVE_TAB]
+                    ?.let { code -> BoardSection.entries.firstOrNull { it.code == code } }
+                    ?: BoardSection.NEEDS_ME,
+                showQuickActionsOnCard = prefs[Keys.SHOW_QUICK_ACTIONS] ?: true,
+                savedDrivers = drivers,
+                hasSeeded = prefs[Keys.HAS_SEEDED] ?: false
+            )
+        }
 
     override suspend fun setThemePreset(preset: ThemePreset) {
         context.serviceDeskDataStore.edit { it[Keys.THEME_PRESET] = preset.name }
@@ -98,12 +100,14 @@ class DataStorePreferencesRepository @Inject constructor(
         if (cleanName.isEmpty() && cleanPhone.isEmpty()) return
         context.serviceDeskDataStore.edit { prefs ->
             val existing = prefs[Keys.SAVED_DRIVERS]?.let { raw ->
-                runCatching { json.decodeFromString<List<DriverRecord>>(raw) }.getOrDefault(emptyList())
+                runCatching { json.decodeFromString<List<DriverRecord>>(raw) }.getOrDefault(
+                    emptyList()
+                )
             } ?: emptyList()
 
             val updated = (existing.filterNot {
                 (cleanName.isNotEmpty() && it.name.equals(cleanName, ignoreCase = true)) ||
-                (cleanPhone.isNotEmpty() && it.phone == cleanPhone)
+                        (cleanPhone.isNotEmpty() && it.phone == cleanPhone)
             } + DriverRecord(cleanName, cleanPhone)).distinct()
 
             prefs[Keys.SAVED_DRIVERS] = json.encodeToString(updated)
@@ -115,7 +119,9 @@ class DataStorePreferencesRepository @Inject constructor(
         val cleanPhone = phone.trim()
         context.serviceDeskDataStore.edit { prefs ->
             val existing = prefs[Keys.SAVED_DRIVERS]?.let { raw ->
-                runCatching { json.decodeFromString<List<DriverRecord>>(raw) }.getOrDefault(emptyList())
+                runCatching { json.decodeFromString<List<DriverRecord>>(raw) }.getOrDefault(
+                    emptyList()
+                )
             } ?: emptyList()
 
             val updated = existing.filterNot {

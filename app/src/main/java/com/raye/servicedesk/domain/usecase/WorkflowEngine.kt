@@ -39,10 +39,9 @@ object WorkflowEngine {
      */
     fun shouldUseNumericKeyboard(raw: String): Boolean {
         val p = normalizePlate(raw)
-        if (p.isEmpty()) return false
-        return NUM_KB_STAGE_1.matches(p) ||
-            NUM_KB_STAGE_2.matches(p) ||
-            p.first().isDigit()
+        return p.isNotEmpty() && (NUM_KB_STAGE_1.matches(p) ||
+                NUM_KB_STAGE_2.matches(p) ||
+                p.first().isDigit())
     }
 
     fun stepLabel(car: ServiceCar, step: WorkflowStep): String = when (step) {
@@ -75,28 +74,28 @@ object WorkflowEngine {
             )
         }
 
-        for (item in car.additionalWork) {
-            if (item.status == AdditionalWorkStatus.FOUND) {
+        for ((id, what, status, updatedAt) in car.additionalWork) {
+            if (status == AdditionalWorkStatus.FOUND) {
                 val prompt = if (isCustomerWaitingActive(car)) "Speak to customer" else "Call customer"
                 return NextActionInfo(
                     section = BoardSection.NEEDS_ME,
-                    label = "$prompt: ${item.what}",
+                    label = "$prompt: $what",
                     actions = listOf(
-                        CarAction.SetAdditionalStatus(item.id, AdditionalWorkStatus.APPROVED, "Approved", isPrimary = true),
-                        CarAction.SetAdditionalStatus(item.id, AdditionalWorkStatus.DECLINED, "Declined"),
-                        CarAction.SetAdditionalStatus(item.id, AdditionalWorkStatus.ASKED, "No reply")
+                        CarAction.SetAdditionalStatus(id, AdditionalWorkStatus.APPROVED, "Approved", isPrimary = true),
+                        CarAction.SetAdditionalStatus(id, AdditionalWorkStatus.DECLINED, "Declined"),
+                        CarAction.SetAdditionalStatus(id, AdditionalWorkStatus.ASKED, "No reply")
                     ),
-                    sinceTimestamp = item.updatedAt
+                    sinceTimestamp = updatedAt
                 )
             }
-            if (item.status == AdditionalWorkStatus.APPROVED) {
+            if (status == AdditionalWorkStatus.APPROVED) {
                 return NextActionInfo(
                     section = BoardSection.NEEDS_ME,
-                    label = "Book part: ${item.what}",
+                    label = "Book part: $what",
                     actions = listOf(
-                        CarAction.SetAdditionalStatus(item.id, AdditionalWorkStatus.BOOKED, "Part booked", isPrimary = true)
+                        CarAction.SetAdditionalStatus(id, AdditionalWorkStatus.BOOKED, "Part booked", isPrimary = true)
                     ),
-                    sinceTimestamp = item.updatedAt
+                    sinceTimestamp = updatedAt
                 )
             }
         }

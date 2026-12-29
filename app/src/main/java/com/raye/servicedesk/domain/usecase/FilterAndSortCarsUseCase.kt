@@ -47,7 +47,7 @@ class FilterAndSortCarsUseCase {
                     DaysFilter.LAST_30 -> TimeFormatter.addDays(today, -29) to today
                     DaysFilter.ANY -> "" to ""
                 }
-                if (car.entryDate < lo || car.entryDate > hi) return@filter false
+                if (car.entryDate !in lo..hi) return@filter false
             }
 
             if (filter.timeBucket != TimeBucketFilter.ANY) {

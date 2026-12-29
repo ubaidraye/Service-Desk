@@ -36,7 +36,7 @@ import com.raye.servicedesk.ui.components.ExpressivePill
 import com.raye.servicedesk.ui.components.SectionLabel
 import com.raye.servicedesk.ui.components.rememberExpandedSheetState
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FilterSortSheet(
     filter: FilterState,
@@ -75,66 +75,109 @@ fun FilterSortSheet(
                 Text("Filter & sort", style = MaterialTheme.typography.headlineSmall)
 
                 SectionLabel("Sort cards by")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     SortOption.entries.forEach { option ->
                         ExpressivePill(option.label, filter.sort == option, { onSetSort(option) })
                     }
                 }
 
                 SectionLabel("Section")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     BoardSection.entries.forEach { sec ->
                         ExpressivePill(sec.label, sec in filter.sections, { onToggleSection(sec) })
                     }
                 }
 
                 SectionLabel("Job type")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     JobType.entries.forEach { type ->
-                        ExpressivePill(type.label, type in filter.jobTypes, { onToggleJobType(type) })
+                        ExpressivePill(
+                            type.label,
+                            type in filter.jobTypes,
+                            { onToggleJobType(type) })
                     }
                 }
 
                 SectionLabel("Customer")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     CustomerType.entries.forEach { cust ->
-                        ExpressivePill(cust.label, cust in filter.customerTypes, { onToggleCustomerType(cust) })
+                        ExpressivePill(
+                            cust.label,
+                            cust in filter.customerTypes,
+                            { onToggleCustomerType(cust) })
                     }
                 }
 
                 SectionLabel("Place")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     WorkshopPlace.entries.forEach { place ->
-                        ExpressivePill(place.label, place in filter.places, { onTogglePlace(place) })
+                        ExpressivePill(
+                            place.label,
+                            place in filter.places,
+                            { onTogglePlace(place) })
                     }
                     ExpressivePill("No place", filter.includeNoPlace, onToggleNoPlace)
                 }
 
                 SectionLabel("Entered")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     DaysFilter.entries.forEach { days ->
                         ExpressivePill(days.label, filter.days == days, { onSetDays(days) })
                     }
                 }
 
                 SectionLabel("Entry time")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     TimeBucketFilter.entries.forEach { bucket ->
-                        ExpressivePill(bucket.label, filter.timeBucket == bucket, { onSetTimeBucket(bucket) })
+                        ExpressivePill(
+                            bucket.label,
+                            filter.timeBucket == bucket,
+                            { onSetTimeBucket(bucket) })
                     }
                 }
 
                 SectionLabel("Waiting since entry")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     WaitFilter.entries.forEach { wait ->
                         ExpressivePill(wait.label, filter.wait == wait, { onSetWait(wait) })
                     }
                 }
 
                 SectionLabel("Other")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     ExpressivePill("Late only", filter.lateOnly, onToggleLateOnly)
-                    ExpressivePill("Customer waiting", filter.customerWaitingOnly, onToggleCustomerWaitingOnly)
+                    ExpressivePill(
+                        "Customer waiting",
+                        filter.customerWaitingOnly,
+                        onToggleCustomerWaitingOnly
+                    )
                 }
                 Spacer(Modifier.height(14.dp))
             }

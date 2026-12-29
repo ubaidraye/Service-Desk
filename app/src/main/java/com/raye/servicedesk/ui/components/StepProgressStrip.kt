@@ -3,7 +3,6 @@ package com.raye.servicedesk.ui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -27,7 +26,6 @@ import com.raye.servicedesk.domain.model.WorkflowStep
 import com.raye.servicedesk.domain.model.WorkflowSteps
 import com.raye.servicedesk.ui.theme.ServiceDeskThemeTokens
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun StepProgressStrip(
     steps: WorkflowSteps,

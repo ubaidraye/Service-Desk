@@ -210,7 +210,6 @@ data class ServiceCar(
 }
 
 object CarCatalog {
-    val defaultBrand = "Honda"
 
     val brands = listOf("Honda", "Honda EV", "Honda 2W", "Other Brand")
 

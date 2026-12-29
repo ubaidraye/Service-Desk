@@ -241,7 +241,6 @@ fun SwipeableCarCard(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HeroCarCard(
     car: ServiceCar,
@@ -538,7 +537,6 @@ private fun HeroCarCard(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CompactCarCard(
     car: ServiceCar,
