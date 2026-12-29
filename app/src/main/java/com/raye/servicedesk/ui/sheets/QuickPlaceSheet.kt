@@ -14,7 +14,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,6 +24,7 @@ import com.raye.servicedesk.domain.model.WorkshopPlace
 import com.raye.servicedesk.ui.components.ExpressivePill
 import com.raye.servicedesk.ui.components.NumberPlateBadge
 import com.raye.servicedesk.ui.components.PlateSize
+import com.raye.servicedesk.ui.components.rememberExpandedSheetState
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -33,7 +33,7 @@ fun QuickPlaceSheet(
     onSelectPlace: (WorkshopPlace) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberExpandedSheetState()
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,

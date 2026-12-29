@@ -22,7 +22,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.raye.servicedesk.domain.model.WorkshopStats
 import com.raye.servicedesk.domain.util.TimeFormatter
 import com.raye.servicedesk.ui.components.SectionLabel
+import com.raye.servicedesk.ui.components.rememberExpandedSheetState
 import com.raye.servicedesk.ui.theme.ServiceDeskThemeTokens
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -42,7 +42,7 @@ fun ShiftSummarySheet(
     onFilterLateOnly: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberExpandedSheetState()
     val semantic = ServiceDeskThemeTokens.semantic
 
     ModalBottomSheet(

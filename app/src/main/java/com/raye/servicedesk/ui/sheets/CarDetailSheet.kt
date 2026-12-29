@@ -57,7 +57,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -94,6 +93,7 @@ import com.raye.servicedesk.ui.components.ExpressivePill
 import com.raye.servicedesk.ui.components.NumberPlateBadge
 import com.raye.servicedesk.ui.components.PlateSize
 import com.raye.servicedesk.ui.components.SectionLabel
+import com.raye.servicedesk.ui.components.rememberExpandedSheetState
 import com.raye.servicedesk.ui.theme.ServiceDeskThemeTokens
 import java.util.Calendar
 import kotlin.time.Duration.Companion.milliseconds
@@ -120,7 +120,7 @@ fun CarDetailSheet(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberExpandedSheetState()
     val semantic = ServiceDeskThemeTokens.semantic
     val motion = MaterialTheme.motionScheme
     val next = WorkflowEngine.nextAction(car)
@@ -179,22 +179,6 @@ fun CarDetailSheet(
                 finalAmount = snap.finalAmount,
                 note = snap.note
             )
-        }
-    }
-
-    LaunchedEffect(car) {
-        if (!hasPendingTextEdits) {
-            customerNameText = car.customerName
-            phoneText = car.phone
-            driverNameText = car.driverName
-            driverPhoneText = car.driverPhone
-            jobCardNoText = car.jobCardNo
-            odometerText = car.odometerKm?.toString() ?: ""
-            modelText = car.model
-            colourText = car.colour
-            estimatedText = car.estimatedAmount?.toInt()?.toString() ?: ""
-            finalText = car.finalAmount?.toInt()?.toString() ?: ""
-            noteText = car.note
         }
     }
 

@@ -20,7 +20,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -35,6 +34,7 @@ import com.raye.servicedesk.domain.model.WaitFilter
 import com.raye.servicedesk.domain.model.WorkshopPlace
 import com.raye.servicedesk.ui.components.ExpressivePill
 import com.raye.servicedesk.ui.components.SectionLabel
+import com.raye.servicedesk.ui.components.rememberExpandedSheetState
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -55,7 +55,7 @@ fun FilterSortSheet(
     onReset: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberExpandedSheetState()
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,

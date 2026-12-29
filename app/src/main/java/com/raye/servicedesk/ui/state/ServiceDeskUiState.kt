@@ -54,6 +54,8 @@ data class ServiceDeskUiState(
     val allCars: List<ServiceCar> = emptyList(),
     val filteredCars: List<ServiceCar> = emptyList(),
     val groupedCars: Map<BoardSection, List<ServiceCar>> = BoardSection.entries.associateWith { emptyList() },
+    val sectionCounts: Map<BoardSection, Int> = BoardSection.entries.associateWith { 0 },
+    val openCarsSorted: List<ServiceCar> = emptyList(),
     val searchQuery: String = "",
     val searchNumericKeyboard: Boolean = true,
     val filter: FilterState = FilterState(),
@@ -85,9 +87,6 @@ data class ServiceDeskUiState(
     val hasSamples: Boolean = false,
     val isLoading: Boolean = true
 ) {
-    val openCarsSorted: List<ServiceCar>
-        get() = allCars.filter { !it.isDelivered }.sortedBy { it.timeIn }
-
     val detailCar: ServiceCar?
         get() = (activeSheet as? ActiveSheet.CarDetail)?.let { sheet ->
             allCars.firstOrNull { it.id == sheet.carId }

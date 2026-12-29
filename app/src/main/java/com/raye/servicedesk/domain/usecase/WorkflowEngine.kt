@@ -15,9 +15,12 @@ import com.raye.servicedesk.domain.util.TimeFormatter
 object WorkflowEngine {
     private val STD_PLATE_REGEX = Regex("^([A-Z]{2})(\\d{1,2})([A-Z]{0,3})(\\d{1,4})$")
     private val BH_PLATE_REGEX = Regex("^(\\d{2})(BH)(\\d{4})([A-Z]{1,2})$")
+    private val NON_ALNUM_REGEX = Regex("[^A-Z0-9]")
+    private val NUM_KB_STAGE_1 = Regex("^[A-Z]{2}\\d?$")
+    private val NUM_KB_STAGE_2 = Regex("^[A-Z]{2}\\d{2}[A-Z]{2}\\d{0,3}$")
 
     fun normalizePlate(raw: String): String =
-        raw.uppercase().replace(Regex("[^A-Z0-9]"), "")
+        raw.uppercase().replace(NON_ALNUM_REGEX, "")
 
     fun isValidPlate(raw: String): Boolean {
         val p = normalizePlate(raw)
@@ -37,8 +40,8 @@ object WorkflowEngine {
     fun shouldUseNumericKeyboard(raw: String): Boolean {
         val p = normalizePlate(raw)
         if (p.isEmpty()) return false
-        return Regex("^[A-Z]{2}\\d?$").matches(p) ||
-            Regex("^[A-Z]{2}\\d{2}[A-Z]{2}\\d{0,3}$").matches(p) ||
+        return NUM_KB_STAGE_1.matches(p) ||
+            NUM_KB_STAGE_2.matches(p) ||
             p.first().isDigit()
     }
 

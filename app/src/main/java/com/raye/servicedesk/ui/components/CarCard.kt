@@ -36,8 +36,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -64,6 +63,7 @@ import com.raye.servicedesk.domain.model.CarAction
 import com.raye.servicedesk.domain.model.CarCatalog
 import com.raye.servicedesk.domain.model.CardDensity
 import com.raye.servicedesk.domain.model.CustomerType
+import com.raye.servicedesk.domain.model.NextActionInfo
 import com.raye.servicedesk.domain.model.ServiceCar
 import com.raye.servicedesk.domain.usecase.WorkflowEngine
 import com.raye.servicedesk.domain.util.TimeFormatter
@@ -92,17 +92,17 @@ fun SwipeableCarCard(
     val maxDragPx = with(LocalDensity.current) { 118.dp.toPx() }
 
     val offsetX = remember(car.id) { Animatable(0f) }
-    var armedDirection by remember { mutableStateOf(0) } // -1 left (edit), +1 right (advance)
-    var currentDrag by remember { mutableFloatStateOf(0f) }
+    var armedDirection by remember { mutableIntStateOf(0) } // -1 left (edit), +1 right (advance)
+    var dragZone by remember { mutableIntStateOf(0) } // -1, 0, +1 (avoids recomposing on every drag pixel)
 
     val semantic = ServiceDeskThemeTokens.semantic
-    val next = WorkflowEngine.nextAction(car)
+    val next = remember(car) { WorkflowEngine.nextAction(car) }
     val canAdvance = next.actions.isNotEmpty() || car.steps.acc == null
 
     val revealBg by animateColorAsState(
         targetValue = when {
-            currentDrag > 16f && canAdvance -> semantic.done
-            currentDrag < -16f -> MaterialTheme.colorScheme.secondary
+            dragZone > 0 && canAdvance -> semantic.done
+            dragZone < 0 -> MaterialTheme.colorScheme.secondary
             else -> MaterialTheme.colorScheme.surfaceContainerHigh
         },
         animationSpec = motion.fastEffectsSpec(),
@@ -114,7 +114,7 @@ fun SwipeableCarCard(
             .fillMaxWidth()
             .clip(RoundedCornerShape(if (density == CardDensity.HERO) 22.dp else 16.dp))
     ) {
-        if (abs(currentDrag) > 6f) {
+        if (dragZone != 0) {
             Row(
                 modifier = Modifier
                     .matchParentSize()
@@ -127,7 +127,7 @@ fun SwipeableCarCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    if (currentDrag > 0 && canAdvance) {
+                    if (dragZone > 0 && canAdvance) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
                             contentDescription = null,
@@ -145,7 +145,7 @@ fun SwipeableCarCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    if (currentDrag < 0) {
+                    if (dragZone < 0) {
                         Text(
                             text = "Edit car",
                             color = Color.White,
@@ -177,14 +177,14 @@ fun SwipeableCarCard(
                                 onOpenDetail()
                             }
                             armedDirection = 0
-                            currentDrag = 0f
+                            dragZone = 0
                             scope.launch {
                                 offsetX.animateTo(0f, animationSpec = motion.defaultSpatialSpec())
                             }
                         },
                         onDragCancel = {
                             armedDirection = 0
-                            currentDrag = 0f
+                            dragZone = 0
                             scope.launch {
                                 offsetX.animateTo(0f, animationSpec = motion.defaultSpatialSpec())
                             }
@@ -203,7 +203,14 @@ fun SwipeableCarCard(
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             }
                             armedDirection = newArmed
-                            currentDrag = nextVal
+                            val newZone = when {
+                                nextVal > 16f -> 1
+                                nextVal < -16f -> -1
+                                else -> 0
+                            }
+                            if (newZone != dragZone) {
+                                dragZone = newZone
+                            }
                             scope.launch { offsetX.snapTo(nextVal) }
                         }
                     )
@@ -212,6 +219,7 @@ fun SwipeableCarCard(
             if (density == CardDensity.HERO) {
                 HeroCarCard(
                     car = car,
+                    next = next,
                     nowMillis = nowMillis,
                     showQuickActions = showQuickActions,
                     onOpenDetail = onOpenDetail,
@@ -221,6 +229,7 @@ fun SwipeableCarCard(
             } else {
                 CompactCarCard(
                     car = car,
+                    next = next,
                     nowMillis = nowMillis,
                     showQuickActions = showQuickActions,
                     onOpenDetail = onOpenDetail,
@@ -236,13 +245,13 @@ fun SwipeableCarCard(
 @Composable
 private fun HeroCarCard(
     car: ServiceCar,
+    next: NextActionInfo,
     nowMillis: Long,
     showQuickActions: Boolean,
     onOpenDetail: () -> Unit,
     onOpenPlace: () -> Unit,
     onPerformAction: (CarAction) -> Unit
 ) {
-    val next = WorkflowEngine.nextAction(car)
     val accent = sectionAccentColor(next.section)
     val semantic = ServiceDeskThemeTokens.semantic
     val isLate = WorkflowEngine.isLate(car, nowMillis)
@@ -255,38 +264,40 @@ private fun HeroCarCard(
         Color.White.copy(alpha = 0.78f)
     }
 
-    val metadata = buildList {
-        if (car.model.isNotBlank()) add("Model" to car.model)
-        if (car.colour.isNotBlank()) add("Colour" to car.colour)
-        if (isCustomerWaiting) add("Priority" to "Customer waiting")
-        if (car.customerName.isNotBlank() || car.customerType != CustomerType.PND) {
-            add("Customer" to car.customerName.ifBlank { car.customerType.label })
+    val metadata = remember(car, nowMillis, isCustomerWaiting) {
+        buildList {
+            if (car.model.isNotBlank()) add("Model" to car.model)
+            if (car.colour.isNotBlank()) add("Colour" to car.colour)
+            if (isCustomerWaiting) add("Priority" to "Customer waiting")
+            if (car.customerName.isNotBlank() || car.customerType != CustomerType.PND) {
+                add("Customer" to car.customerName.ifBlank { car.customerType.label })
+            }
+            if (car.customerType == CustomerType.PND) {
+                val driverInfo = WorkflowEngine.driverSummary(car)
+                add("Driver" to driverInfo.ifBlank { "Not added" })
+            }
+            if (car.jobCardNo.isNotBlank()) add("Job card" to "#${car.jobCardNo}")
+            val inLabel = "${TimeFormatter.dateTimeShort(car.timeIn)}${
+                if (car.isDelivered) "" else " (${TimeFormatter.ago(car.timeIn, nowMillis)} ago)"
+            }"
+            add("Came in" to inLabel)
+            car.promisedAt?.let { add("Promised" to TimeFormatter.dateTimeShort(it)) }
+            if (car.odometerKm != null) add("Odometer" to "${car.odometerKm} km")
+            (car.finalAmount ?: car.estimatedAmount)?.let {
+                val prefix = if (car.finalAmount != null) "Bill" else "Estimate"
+                add(prefix to TimeFormatter.formatInr(it))
+            }
+            if (car.additionalWork.isNotEmpty()) {
+                add("Extra work" to car.additionalWork.joinToString(", ") { "${it.what}: ${it.status.label}" })
+            }
+            if (car.note.isNotBlank()) add("Note" to car.note)
+            if (car.locationHistory.isNotEmpty()) {
+                add("Moves" to car.locationHistory.joinToString(" → ") {
+                    "${it.place.label} ${TimeFormatter.timeHm(it.timestamp)}"
+                })
+            }
+            add("Visit ID" to car.visitId)
         }
-        if (car.customerType == CustomerType.PND) {
-            val driverInfo = WorkflowEngine.driverSummary(car)
-            add("Driver" to driverInfo.ifBlank { "Not added" })
-        }
-        if (car.jobCardNo.isNotBlank()) add("Job card" to "#${car.jobCardNo}")
-        val inLabel = "${TimeFormatter.dateTimeShort(car.timeIn)}${
-            if (car.isDelivered) "" else " (${TimeFormatter.ago(car.timeIn, nowMillis)} ago)"
-        }"
-        add("Came in" to inLabel)
-        car.promisedAt?.let { add("Promised" to TimeFormatter.dateTimeShort(it)) }
-        if (car.odometerKm != null) add("Odometer" to "${car.odometerKm} km")
-        (car.finalAmount ?: car.estimatedAmount)?.let {
-            val prefix = if (car.finalAmount != null) "Bill" else "Estimate"
-            add(prefix to TimeFormatter.formatInr(it))
-        }
-        if (car.additionalWork.isNotEmpty()) {
-            add("Extra work" to car.additionalWork.joinToString(", ") { "${it.what}: ${it.status.label}" })
-        }
-        if (car.note.isNotBlank()) add("Note" to car.note)
-        if (car.locationHistory.isNotEmpty()) {
-            add("Moves" to car.locationHistory.joinToString(" → ") {
-                "${it.place.label} ${TimeFormatter.timeHm(it.timestamp)}"
-            })
-        }
-        add("Visit ID" to car.visitId)
     }
 
     Surface(
@@ -531,13 +542,13 @@ private fun HeroCarCard(
 @Composable
 private fun CompactCarCard(
     car: ServiceCar,
+    next: NextActionInfo,
     nowMillis: Long,
     showQuickActions: Boolean,
     onOpenDetail: () -> Unit,
     onOpenPlace: () -> Unit,
     onPerformAction: (CarAction) -> Unit
 ) {
-    val next = WorkflowEngine.nextAction(car)
     val accent = sectionAccentColor(next.section)
     val semantic = ServiceDeskThemeTokens.semantic
     val isLate = WorkflowEngine.isLate(car, nowMillis)
@@ -725,9 +736,11 @@ private fun PlaceChip(
 @Composable
 private fun HeroCarCardPreview() {
     val sample = SampleCarsProvider.buildSamples().first()
+    val next = WorkflowEngine.nextAction(sample)
     ServiceDeskTheme {
         HeroCarCard(
             car = sample,
+            next = next,
             nowMillis = System.currentTimeMillis(),
             showQuickActions = true,
             onOpenDetail = {},

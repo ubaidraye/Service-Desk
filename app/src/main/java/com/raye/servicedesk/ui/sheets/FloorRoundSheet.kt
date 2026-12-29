@@ -1,9 +1,8 @@
 package com.raye.servicedesk.ui.sheets
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,7 +21,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,8 +35,9 @@ import com.raye.servicedesk.domain.model.WorkshopPlace
 import com.raye.servicedesk.domain.util.TimeFormatter
 import com.raye.servicedesk.ui.components.NumberPlateBadge
 import com.raye.servicedesk.ui.components.PlateSize
+import com.raye.servicedesk.ui.components.rememberExpandedSheetState
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FloorRoundSheet(
     openCars: List<ServiceCar>,
@@ -46,7 +45,7 @@ fun FloorRoundSheet(
     onMovePlace: (String, WorkshopPlace) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberExpandedSheetState()
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -82,7 +81,11 @@ fun FloorRoundSheet(
                         .heightIn(max = 520.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    items(openCars, key = { it.id }) { car ->
+                    items(
+                        items = openCars,
+                        key = { it.id },
+                        contentType = { "floor_row" }
+                    ) { car ->
                         var expanded by remember(car.id) { mutableStateOf(false) }
                         Column {
                             Row(
@@ -94,17 +97,20 @@ fun FloorRoundSheet(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     NumberPlateBadge(plate = car.plate, size = PlateSize.COMPACT)
-                                    Text(
-                                        text = buildList {
+                                    val sub = remember(car.model, car.timeIn, nowMillis) {
+                                        buildList {
                                             if (car.model.isNotBlank()) add(car.model)
                                             add("In ${TimeFormatter.ago(car.timeIn, nowMillis)} ago")
-                                        }.joinToString(" · "),
+                                        }.joinToString(" · ")
+                                    }
+                                    Text(
+                                        text = sub,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.padding(top = 3.dp)
                                     )
                                 }
-                                FlowRow {
+                                Box {
                                     OutlinedButton(
                                         onClick = { expanded = true },
                                         shape = RoundedCornerShape(12.dp)

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -26,16 +28,20 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.raye.servicedesk.ui.components.rememberExpandedSheetState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -45,24 +51,36 @@ fun CsvImportSheet(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    val sheetState = rememberExpandedSheetState()
     var csvText by remember { mutableStateOf("") }
     var onlyOpen by remember { mutableStateOf(true) }
+    var isReadingFile by remember { mutableStateOf(false) }
     var localHint by remember { mutableStateOf<String?>(null) }
 
     val filePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
-            runCatching {
-                context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-            }.onSuccess { content ->
-                if (!content.isNullOrBlank()) {
-                    csvText = content
-                    localHint = "File loaded — tap Import."
+            isReadingFile = true
+            localHint = "Reading file…"
+            scope.launch {
+                val readResult = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    }
                 }
-            }.onFailure {
-                localHint = "Could not read file."
+                isReadingFile = false
+                readResult.onSuccess { content ->
+                    if (!content.isNullOrBlank()) {
+                        csvText = content
+                        localHint = "File loaded — tap Import."
+                    } else {
+                        localHint = "Selected file is empty."
+                    }
+                }.onFailure {
+                    localHint = "Could not read file."
+                }
             }
         }
     }
@@ -101,12 +119,17 @@ fun CsvImportSheet(
             Spacer(Modifier.height(8.dp))
             OutlinedButton(
                 onClick = { filePicker.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain")) },
+                enabled = !isReadingFile,
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Icon(Icons.Rounded.UploadFile, contentDescription = null)
+                if (isReadingFile) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                } else {
+                    Icon(Icons.Rounded.UploadFile, contentDescription = null)
+                }
                 Spacer(Modifier.width(8.dp))
-                Text("Choose .csv file")
+                Text(if (isReadingFile) "Loading…" else "Choose .csv file")
             }
             Spacer(Modifier.height(6.dp))
             Row(
@@ -135,6 +158,7 @@ fun CsvImportSheet(
                 }
                 Button(
                     onClick = { onImport(csvText, onlyOpen) },
+                    enabled = !isReadingFile,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .weight(1f)

@@ -24,6 +24,7 @@ import com.raye.servicedesk.domain.model.WaitFilter
 import com.raye.servicedesk.domain.model.WorkflowStep
 import com.raye.servicedesk.domain.model.WorkflowSteps
 import com.raye.servicedesk.domain.model.WorkshopPlace
+import com.raye.servicedesk.domain.model.WorkshopStats
 import com.raye.servicedesk.domain.repository.CarRepository
 import com.raye.servicedesk.domain.repository.PreferencesRepository
 import com.raye.servicedesk.domain.usecase.ComputeWorkshopStatsUseCase
@@ -39,20 +40,31 @@ import com.raye.servicedesk.ui.state.FilterChipKind
 import com.raye.servicedesk.ui.state.ServiceDeskUiState
 import com.raye.servicedesk.ui.state.ToastMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.util.UUID
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-import java.util.UUID
 
+@OptIn(FlowPreview::class)
 @HiltViewModel
 class ServiceDeskViewModel @Inject constructor(
     private val carRepository: CarRepository,
@@ -74,59 +86,97 @@ class ServiceDeskViewModel @Inject constructor(
     private val filterState = MutableStateFlow(FilterState())
     private val activeSheet = MutableStateFlow<ActiveSheet>(ActiveSheet.None)
     private val toast = MutableStateFlow<ToastMessage?>(null)
-    private val nowTicker = MutableStateFlow(System.currentTimeMillis())
 
     private var undoSnapshot: List<ServiceCar>? = null
     private var toastCounter = 0L
     private val carMutationMutex = Mutex()
 
-    private val localControls = combine(
-        searchQuery,
-        searchNumericKeyboard,
-        filterState,
-        activeSheet,
-        toast
-    ) { q, numKb, filter, sheet, toastMsg ->
-        LocalControls(q, numKb, filter, sheet, toastMsg)
+    // Cold lifecycle-scoped ticker: stops automatically when the UI goes to background.
+    private val nowTicker: Flow<Long> = flow {
+        while (true) {
+            emit(System.currentTimeMillis())
+            delay(30.seconds)
+        }
     }
 
-    val uiState: StateFlow<ServiceDeskUiState> = combine(
+    // Immediate query clearing, lightly debounced typing to avoid thrashing filtering on every keystroke.
+    private val effectiveSearchQuery: Flow<String> = searchQuery
+        .debounce { q -> if (q.isEmpty()) 0.milliseconds else 100.milliseconds }
+        .distinctUntilChanged()
+
+    // Heavy filtering, grouping, sorting, and stats run off the main thread on Dispatchers.Default.
+    private val derivedBoard: Flow<DerivedBoardData> = combine(
         carRepository.cars,
-        prefsRepository.preferences,
-        localControls,
+        filterState,
+        effectiveSearchQuery,
         nowTicker
-    ) { cars, prefs, local, now ->
-        val filtered = filterAndSortUseCase(cars, local.filter, local.query, now)
+    ) { cars, filter, query, now ->
+        val filtered = filterAndSortUseCase(cars, filter, query, now)
+        val buckets = BoardSection.entries.associateWith { mutableListOf<ServiceCar>() }
+        filtered.forEach { car ->
+            val sec = WorkflowEngine.nextAction(car).section
+            buckets.getValue(sec).add(car)
+        }
         val grouped = buildMap<BoardSection, List<ServiceCar>> {
-            BoardSection.entries.forEach { put(it, mutableListOf()) }
-            val buckets = BoardSection.entries.associateWith { mutableListOf<ServiceCar>() }
-            filtered.forEach { car ->
-                val sec = WorkflowEngine.nextAction(car).section
-                buckets.getValue(sec).add(car)
-            }
             buckets.forEach { (sec, list) ->
-                if (sec == BoardSection.DONE) {
-                    put(sec, list.sortedByDescending { it.steps.hand ?: 0L })
-                } else {
-                    put(sec, list)
-                }
+                put(
+                    sec,
+                    if (sec == BoardSection.DONE) {
+                        list.sortedByDescending { it.steps.hand ?: 0L }
+                    } else {
+                        list
+                    }
+                )
             }
         }
+        val sectionCounts = grouped.mapValues { it.value.size }
+        val openCarsSorted = cars.filter { !it.isDelivered }.sortedBy { it.timeIn }
         val stats = statsUseCase(cars, now)
-        ServiceDeskUiState(
+
+        DerivedBoardData(
             allCars = cars,
             filteredCars = filtered,
             groupedCars = grouped,
-            searchQuery = local.query,
-            searchNumericKeyboard = local.searchNumericKb,
-            filter = local.filter,
-            activeFilterChips = buildFilterChips(local.filter),
-            preferences = prefs,
+            sectionCounts = sectionCounts,
+            openCarsSorted = openCarsSorted,
+            filter = filter,
+            activeFilterChips = buildFilterChips(filter),
             stats = stats,
-            activeSheet = local.sheet,
-            toast = local.toast,
             nowMillis = now,
-            hasSamples = cars.any { it.isSample },
+            hasSamples = cars.any { it.isSample }
+        )
+    }.flowOn(Dispatchers.Default)
+
+    private val uiControls = combine(
+        searchQuery,
+        searchNumericKeyboard,
+        activeSheet,
+        toast
+    ) { q, numKb, sheet, toastMsg ->
+        UiControls(q, numKb, sheet, toastMsg)
+    }
+
+    val uiState: StateFlow<ServiceDeskUiState> = combine(
+        derivedBoard,
+        prefsRepository.preferences,
+        uiControls
+    ) { board, prefs, controls ->
+        ServiceDeskUiState(
+            allCars = board.allCars,
+            filteredCars = board.filteredCars,
+            groupedCars = board.groupedCars,
+            sectionCounts = board.sectionCounts,
+            openCarsSorted = board.openCarsSorted,
+            searchQuery = controls.query,
+            searchNumericKeyboard = controls.searchNumericKb,
+            filter = board.filter,
+            activeFilterChips = board.activeFilterChips,
+            preferences = prefs,
+            stats = board.stats,
+            activeSheet = controls.sheet,
+            toast = controls.toast,
+            nowMillis = board.nowMillis,
+            hasSamples = board.hasSamples,
             isLoading = false
         )
     }.stateIn(
@@ -138,13 +188,6 @@ class ServiceDeskViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             carRepository.seedIfEmpty()
-        }
-        // Keep elapsed time badges & late indicators fresh every 30s
-        viewModelScope.launch {
-            while (true) {
-                delay(30_000L)
-                nowTicker.value = System.currentTimeMillis()
-            }
         }
     }
 
@@ -548,28 +591,42 @@ class ServiceDeskViewModel @Inject constructor(
     }
 
     // ---------- Backup / Restore / CSV / Customer Messaging ----------
-    fun buildBackupJson(): String {
-        val payload = BackupPayload(cars = uiState.value.allCars)
-        return backupJson.encodeToString(payload)
+    fun buildBackupJson(onReady: (String) -> Unit) {
+        val carsSnapshot = uiState.value.allCars
+        viewModelScope.launch {
+            val encoded = withContext(Dispatchers.Default) {
+                backupJson.encodeToString(BackupPayload(cars = carsSnapshot))
+            }
+            onReady(encoded)
+        }
     }
 
     fun restoreFromBackupJson(rawJson: String) {
         viewModelScope.launch {
             carMutationMutex.withLock {
-                runCatching {
-                    val payload = backupJson.decodeFromString<BackupPayload>(rawJson.trim())
+                val parsed = withContext(Dispatchers.Default) {
+                    runCatching { backupJson.decodeFromString<BackupPayload>(rawJson.trim()) }
+                }
+                parsed.onSuccess { payload ->
                     snapshotAndGet()
                     carRepository.replaceAll(payload.cars)
                     showToast("Restored ${payload.cars.size} cars")
                 }.onFailure {
-                    // Also support raw v2 HTML backup format: {"cars": [...]}
                     showToast("Paste a valid Service Desk backup JSON first", canUndo = false)
                 }
             }
         }
     }
 
-    fun exportCsvText(): String = csvUseCase.exportToCsv(uiState.value.allCars)
+    fun exportCsvText(onReady: (String) -> Unit) {
+        val carsSnapshot = uiState.value.allCars
+        viewModelScope.launch {
+            val csv = withContext(Dispatchers.Default) {
+                csvUseCase.exportToCsv(carsSnapshot)
+            }
+            onReady(csv)
+        }
+    }
 
     fun importCsv(rawCsv: String, onlyOpen: Boolean) {
         if (rawCsv.isBlank()) {
@@ -579,7 +636,9 @@ class ServiceDeskViewModel @Inject constructor(
         viewModelScope.launch {
             carMutationMutex.withLock {
                 val all = snapshotAndGet()
-                val result = csvUseCase.importFromCsv(rawCsv, all, onlyOpen)
+                val result = withContext(Dispatchers.Default) {
+                    csvUseCase.importFromCsv(rawCsv, all, onlyOpen)
+                }
                 if (result.error == null) {
                     carRepository.replaceAll(result.cars)
                     activeSheet.value = ActiveSheet.CsvImport(result.summaryMessage)
@@ -653,10 +712,22 @@ class ServiceDeskViewModel @Inject constructor(
         }
     }
 
-    private data class LocalControls(
+    private data class DerivedBoardData(
+        val allCars: List<ServiceCar>,
+        val filteredCars: List<ServiceCar>,
+        val groupedCars: Map<BoardSection, List<ServiceCar>>,
+        val sectionCounts: Map<BoardSection, Int>,
+        val openCarsSorted: List<ServiceCar>,
+        val filter: FilterState,
+        val activeFilterChips: List<ActiveFilterChip>,
+        val stats: WorkshopStats,
+        val nowMillis: Long,
+        val hasSamples: Boolean
+    )
+
+    private data class UiControls(
         val query: String,
         val searchNumericKb: Boolean,
-        val filter: FilterState,
         val sheet: ActiveSheet,
         val toast: ToastMessage?
     )

@@ -6,9 +6,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SheetState
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -22,6 +26,16 @@ import androidx.compose.ui.unit.sp
 import com.raye.servicedesk.domain.model.BoardSection
 import com.raye.servicedesk.domain.model.JobType
 import com.raye.servicedesk.ui.theme.ServiceDeskThemeTokens
+
+@OptIn(ExperimentalMaterial3Api::class)
+private val ExpandedOnlySheetValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun rememberExpandedSheetState(): SheetState = rememberBottomSheetState(
+    initialValue = SheetValue.Hidden,
+    enabledValues = ExpandedOnlySheetValues
+)
 
 @Composable
 fun sectionAccentColor(section: BoardSection): Color {

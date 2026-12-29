@@ -272,7 +272,11 @@ fun ExpressiveTopBar(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    items(filterChips, key = { it.id }) { chip ->
+                    items(
+                        items = filterChips,
+                        key = { it.id },
+                        contentType = { "filter_chip" }
+                    ) { chip ->
                         Surface(
                             onClick = { onRemoveFilterChip(chip) },
                             shape = RoundedCornerShape(18.dp),
@@ -298,7 +302,7 @@ fun ExpressiveTopBar(
                         }
                     }
                     if (filterChips.size > 1) {
-                        item {
+                        item(key = "clear-all", contentType = "clear_button") {
                             TextButton(onClick = onClearAllFilters) {
                                 Text(
                                     text = "Clear all",

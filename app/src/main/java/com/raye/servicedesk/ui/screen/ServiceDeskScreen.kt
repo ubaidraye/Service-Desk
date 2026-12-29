@@ -127,7 +127,7 @@ fun ServiceDeskScreen(
                 searchQuery = state.searchQuery,
                 searchNumericKeyboard = state.searchNumericKeyboard,
                 activeTab = sections[pagerState.currentPage],
-                sectionCounts = state.groupedCars.mapValues { it.value.size },
+                sectionCounts = state.sectionCounts,
                 filterChips = state.activeFilterChips,
                 onSearchQueryChange = viewModel::onSearchQueryChange,
                 onSearchSubmit = {
@@ -210,7 +210,7 @@ fun ServiceDeskScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     if (state.hasSamples && section == BoardSection.NEEDS_ME) {
-                        item(key = "sample-banner") {
+                        item(key = "sample-banner", contentType = "banner") {
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
                                 color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -239,7 +239,7 @@ fun ServiceDeskScreen(
                     if (section == BoardSection.DONE) {
                         val pendingAccCount = carsInTab.count { it.steps.acc == null }
                         if (pendingAccCount > 0) {
-                            item(key = "acc-bulk-banner") {
+                            item(key = "acc-bulk-banner", contentType = "banner") {
                                 Surface(
                                     onClick = viewModel::markAllAccountsGiven,
                                     shape = RoundedCornerShape(16.dp),
@@ -271,7 +271,7 @@ fun ServiceDeskScreen(
                     }
 
                     if (showNoMatchAdd) {
-                        item(key = "add-query-cta") {
+                        item(key = "add-query-cta", contentType = "cta") {
                             Surface(
                                 shape = RoundedCornerShape(18.dp),
                                 color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
@@ -301,7 +301,7 @@ fun ServiceDeskScreen(
 
                     if (carsInTab.isEmpty()) {
                         if (!showNoMatchAdd) {
-                            item(key = "empty-$section") {
+                            item(key = "empty-$section", contentType = "empty") {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -334,7 +334,7 @@ fun ServiceDeskScreen(
                             val dayKey = WorkflowEngine.dayOf(car)
                             if (dayKey != lastDay) {
                                 lastDay = dayKey
-                                item(key = "day-$dayKey") {
+                                item(key = "day-$dayKey", contentType = "day_header") {
                                     Text(
                                         text = TimeFormatter.dayHeader(dayKey),
                                         style = MaterialTheme.typography.titleSmall,
@@ -344,7 +344,7 @@ fun ServiceDeskScreen(
                                     )
                                 }
                             }
-                            item(key = car.id) {
+                            item(key = car.id, contentType = state.preferences.cardDensity.name) {
                                 SwipeableCarCard(
                                     car = car,
                                     density = state.preferences.cardDensity,
@@ -363,7 +363,11 @@ fun ServiceDeskScreen(
                             }
                         }
                     } else {
-                        items(carsInTab, key = { it.id }) { car ->
+                        items(
+                            items = carsInTab,
+                            key = { it.id },
+                            contentType = { state.preferences.cardDensity.name }
+                        ) { car ->
                             SwipeableCarCard(
                                 car = car,
                                 density = state.preferences.cardDensity,
@@ -383,7 +387,7 @@ fun ServiceDeskScreen(
                     }
 
                     // Footer CSV Import button (from HTML)
-                    item(key = "import-footer-$section") {
+                    item(key = "import-footer-$section", contentType = "footer") {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()

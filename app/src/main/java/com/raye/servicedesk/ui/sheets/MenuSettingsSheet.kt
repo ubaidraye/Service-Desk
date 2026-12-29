@@ -1,5 +1,7 @@
 package com.raye.servicedesk.ui.sheets
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -46,7 +48,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,9 +56,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.raye.servicedesk.domain.model.AppPreferences
@@ -69,6 +68,7 @@ import com.raye.servicedesk.domain.usecase.WorkflowEngine
 import com.raye.servicedesk.domain.util.TimeFormatter
 import com.raye.servicedesk.ui.components.ExpressivePill
 import com.raye.servicedesk.ui.components.SectionLabel
+import com.raye.servicedesk.ui.components.rememberExpandedSheetState
 import com.raye.servicedesk.ui.theme.presetPreviewSecondary
 import com.raye.servicedesk.ui.theme.presetPreviewSwatch
 
@@ -88,17 +88,18 @@ fun MenuSettingsSheet(
     onSetShowQuickActions: (Boolean) -> Unit,
     onOpenShiftSummary: () -> Unit,
     onOpenCsvImport: () -> Unit,
-    onExportCsvText: () -> String,
-    onBuildBackupJson: () -> String,
+    onExportCsvText: ((String) -> Unit) -> Unit,
+    onBuildBackupJson: ((String) -> Unit) -> Unit,
     onRestoreBackupJson: (String) -> Unit,
     onClearSamples: () -> Unit,
     onShowMessage: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    @Suppress("DEPRECATION")
-    val clipboard = LocalClipboardManager.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val clipboard = remember(context) {
+        context.getSystemService(ClipboardManager::class.java)
+    }
+    val sheetState = rememberExpandedSheetState()
 
     var backupText by remember { mutableStateOf("") }
     var showDatePicker by remember { mutableStateOf(false) }
@@ -278,13 +279,14 @@ fun MenuSettingsSheet(
                 }
                 OutlinedButton(
                     onClick = {
-                        val csv = onExportCsvText()
-                        val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/csv"
-                            putExtra(Intent.EXTRA_SUBJECT, "Service Desk Export")
-                            putExtra(Intent.EXTRA_TEXT, csv)
+                        onExportCsvText { csv ->
+                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/csv"
+                                putExtra(Intent.EXTRA_SUBJECT, "Service Desk Export")
+                                putExtra(Intent.EXTRA_TEXT, csv)
+                            }
+                            runCatching { context.startActivity(Intent.createChooser(sendIntent, "Export CSV")) }
                         }
-                        runCatching { context.startActivity(Intent.createChooser(sendIntent, "Export CSV")) }
                     },
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1f)
@@ -310,10 +312,11 @@ fun MenuSettingsSheet(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
                     onClick = {
-                        val json = onBuildBackupJson()
-                        backupText = json
-                        clipboard.setText(AnnotatedString(json))
-                        onShowMessage("Backup copied to clipboard")
+                        onBuildBackupJson { json ->
+                            backupText = json
+                            clipboard?.setPrimaryClip(ClipData.newPlainText("Service Desk Backup", json))
+                            onShowMessage("Backup copied to clipboard")
+                        }
                     },
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1f)
@@ -324,13 +327,14 @@ fun MenuSettingsSheet(
                 }
                 OutlinedButton(
                     onClick = {
-                        val json = onBuildBackupJson()
-                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                            type = "application/json"
-                            putExtra(Intent.EXTRA_SUBJECT, "Service Desk Backup")
-                            putExtra(Intent.EXTRA_TEXT, json)
+                        onBuildBackupJson { json ->
+                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = "application/json"
+                                putExtra(Intent.EXTRA_SUBJECT, "Service Desk Backup")
+                                putExtra(Intent.EXTRA_TEXT, json)
+                            }
+                            runCatching { context.startActivity(Intent.createChooser(shareIntent, "Share Backup")) }
                         }
-                        runCatching { context.startActivity(Intent.createChooser(shareIntent, "Share Backup")) }
                     },
                     shape = RoundedCornerShape(14.dp)
                 ) {
