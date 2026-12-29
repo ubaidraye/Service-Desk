@@ -9,7 +9,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -72,7 +71,7 @@ import com.raye.servicedesk.ui.components.rememberExpandedSheetState
 import com.raye.servicedesk.ui.theme.presetPreviewSecondary
 import com.raye.servicedesk.ui.theme.presetPreviewSwatch
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MenuSettingsSheet(
     cars: List<ServiceCar>,
@@ -217,14 +216,20 @@ fun MenuSettingsSheet(
             SectionLabel("Theme mode")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ThemeMode.entries.forEach { mode ->
-                    ExpressivePill(mode.displayName, preferences.themeMode == mode, { onSetThemeMode(mode) })
+                    ExpressivePill(
+                        mode.displayName,
+                        preferences.themeMode == mode,
+                        { onSetThemeMode(mode) })
                 }
             }
 
             SectionLabel("Board layout & motion")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CardDensity.entries.forEach { density ->
-                    ExpressivePill(density.displayName, preferences.cardDensity == density, { onSetCardDensity(density) })
+                    ExpressivePill(
+                        density.displayName,
+                        preferences.cardDensity == density,
+                        { onSetCardDensity(density) })
                 }
             }
             Spacer(Modifier.height(6.dp))
@@ -243,7 +248,10 @@ fun MenuSettingsSheet(
 
             // Date Filter (from HTML Menu)
             SectionLabel("Show cars from these dates")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 allDates.forEach { dateKey ->
                     val count = dateCounts[dateKey] ?: 0
                     ExpressivePill(
@@ -267,13 +275,20 @@ fun MenuSettingsSheet(
 
             // CSV Import / Export
             SectionLabel("CSV Import & Export")
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 OutlinedButton(
                     onClick = onOpenCsvImport,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(Icons.Rounded.FileUpload, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(
+                        Icons.Rounded.FileUpload,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
                     Spacer(Modifier.width(6.dp))
                     Text("Import CSV")
                 }
@@ -285,13 +300,17 @@ fun MenuSettingsSheet(
                                 putExtra(Intent.EXTRA_SUBJECT, "Service Desk Export")
                                 putExtra(Intent.EXTRA_TEXT, csv)
                             }
-                            runCatching { context.startActivity(Intent.createChooser(sendIntent, "Export CSV")) }
+                            context.startActivity(Intent.createChooser(sendIntent, "Export CSV"))
                         }
                     },
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(Icons.Rounded.FileDownload, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(
+                        Icons.Rounded.FileDownload,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
                     Spacer(Modifier.width(6.dp))
                     Text("Export CSV")
                 }
@@ -309,19 +328,31 @@ fun MenuSettingsSheet(
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(8.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 OutlinedButton(
                     onClick = {
                         onBuildBackupJson { json ->
                             backupText = json
-                            clipboard?.setPrimaryClip(ClipData.newPlainText("Service Desk Backup", json))
+                            clipboard?.setPrimaryClip(
+                                ClipData.newPlainText(
+                                    "Service Desk Backup",
+                                    json
+                                )
+                            )
                             onShowMessage("Backup copied to clipboard")
                         }
                     },
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(
+                        Icons.Rounded.ContentCopy,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
                     Spacer(Modifier.width(6.dp))
                     Text("Copy")
                 }
@@ -333,12 +364,16 @@ fun MenuSettingsSheet(
                                 putExtra(Intent.EXTRA_SUBJECT, "Service Desk Backup")
                                 putExtra(Intent.EXTRA_TEXT, json)
                             }
-                            runCatching { context.startActivity(Intent.createChooser(shareIntent, "Share Backup")) }
+                            context.startActivity(Intent.createChooser(shareIntent, "Share Backup"))
                         }
                     },
                     shape = RoundedCornerShape(14.dp)
                 ) {
-                    Icon(Icons.Rounded.Share, contentDescription = "Share backup", modifier = Modifier.size(16.dp))
+                    Icon(
+                        Icons.Rounded.Share,
+                        contentDescription = "Share backup",
+                        modifier = Modifier.size(16.dp)
+                    )
                 }
                 Button(
                     onClick = { onRestoreBackupJson(backupText) },
@@ -346,7 +381,11 @@ fun MenuSettingsSheet(
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(Icons.Rounded.Restore, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(
+                        Icons.Rounded.Restore,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
                     Spacer(Modifier.width(6.dp))
                     Text("Restore")
                 }
@@ -359,7 +398,11 @@ fun MenuSettingsSheet(
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(Icons.Rounded.DeleteSweep, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(
+                        Icons.Rounded.DeleteSweep,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
                     Spacer(Modifier.width(8.dp))
                     Text("Clear sample cars")
                 }

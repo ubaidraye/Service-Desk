@@ -16,7 +16,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -104,7 +103,7 @@ fun AddCarIslandDialog(
     var forceTextKeyboard by remember { mutableStateOf(false) }
 
     val numericKeyboard = remember(wizard.plateInput, forceTextKeyboard) {
-        if (forceTextKeyboard) false else WorkflowEngine.shouldUseNumericKeyboard(wizard.plateInput)
+        !forceTextKeyboard && WorkflowEngine.shouldUseNumericKeyboard(wizard.plateInput)
     }
 
     Dialog(
@@ -197,7 +196,7 @@ fun AddCarIslandDialog(
                             0 -> {
                                 val focusRequester = remember { FocusRequester() }
                                 LaunchedEffect(Unit) {
-                                    runCatching { focusRequester.requestFocus() }
+                                    focusRequester.requestFocus()
                                 }
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     OutlinedTextField(

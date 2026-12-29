@@ -14,7 +14,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -66,7 +65,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -96,10 +94,11 @@ import com.raye.servicedesk.ui.components.PlateSize
 import com.raye.servicedesk.ui.components.SectionLabel
 import com.raye.servicedesk.ui.components.rememberExpandedSheetState
 import com.raye.servicedesk.ui.theme.ServiceDeskThemeTokens
+import kotlinx.coroutines.delay
 import java.util.Calendar
 import kotlin.time.Duration.Companion.milliseconds
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CarDetailSheet(
     car: ServiceCar,
@@ -136,7 +135,11 @@ fun CarDetailSheet(
     var odometerText by remember(car.id) { mutableStateOf(car.odometerKm?.toString() ?: "") }
     var modelText by remember(car.id) { mutableStateOf(car.model) }
     var colourText by remember(car.id) { mutableStateOf(car.colour) }
-    var estimatedText by remember(car.id) { mutableStateOf(car.estimatedAmount?.toInt()?.toString() ?: "") }
+    var estimatedText by remember(car.id) {
+        mutableStateOf(
+            car.estimatedAmount?.toInt()?.toString() ?: ""
+        )
+    }
     var finalText by remember(car.id) { mutableStateOf(car.finalAmount?.toInt()?.toString() ?: "") }
     var noteText by remember(car.id) { mutableStateOf(car.note) }
     var hasPendingTextEdits by remember(car.id) { mutableStateOf(false) }
@@ -243,7 +246,10 @@ fun CarDetailSheet(
                 verticalAlignment = Alignment.Top,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     NumberPlateBadge(plate = car.plate, size = PlateSize.DETAIL)
                     Text(
                         text = "${car.visitId} · In ${TimeFormatter.dateTimeShort(car.timeIn)}",
@@ -297,12 +303,16 @@ fun CarDetailSheet(
                         onClick = {
                             flushTextEdits()
                             val intent = Intent(Intent.ACTION_DIAL, "tel:$phoneText".toUri())
-                            runCatching { context.startActivity(intent) }
+                            context.startActivity(intent)
                         },
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Icon(Icons.Rounded.Call, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(
+                            Icons.Rounded.Call,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
                         Spacer(Modifier.width(6.dp))
                         Text("Call")
                     }
@@ -315,12 +325,16 @@ fun CarDetailSheet(
                             }
                             val url = "https://wa.me/$cleanPhone?text=${Uri.encode(msg)}"
                             val waIntent = Intent(Intent.ACTION_VIEW, url.toUri())
-                            runCatching { context.startActivity(waIntent) }
+                            context.startActivity(waIntent)
                         },
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Icon(Icons.AutoMirrored.Rounded.Chat, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(
+                            Icons.AutoMirrored.Rounded.Chat,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
                         Spacer(Modifier.width(6.dp))
                         Text("WhatsApp")
                     }
@@ -328,14 +342,19 @@ fun CarDetailSheet(
                         onClick = {
                             flushTextEdits()
                             val msg = onFormatCustomerUpdate(getUpdatedCarSnapshot())
-                            val smsIntent = Intent(Intent.ACTION_SENDTO, "smsto:$phoneText".toUri()).apply {
-                                putExtra("sms_body", msg)
-                            }
-                            runCatching { context.startActivity(smsIntent) }
+                            val smsIntent =
+                                Intent(Intent.ACTION_SENDTO, "smsto:$phoneText".toUri()).apply {
+                                    putExtra("sms_body", msg)
+                                }
+                            context.startActivity(smsIntent)
                         },
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Icon(Icons.Rounded.Sms, contentDescription = "Send SMS", modifier = Modifier.size(16.dp))
+                        Icon(
+                            Icons.Rounded.Sms,
+                            contentDescription = "Send SMS",
+                            modifier = Modifier.size(16.dp)
+                        )
                     }
                 }
             }
@@ -350,12 +369,16 @@ fun CarDetailSheet(
                         onClick = {
                             flushTextEdits()
                             val intent = Intent(Intent.ACTION_DIAL, "tel:$driverPhoneText".toUri())
-                            runCatching { context.startActivity(intent) }
+                            context.startActivity(intent)
                         },
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Icon(Icons.Rounded.LocalShipping, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(
+                            Icons.Rounded.LocalShipping,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
                         Spacer(Modifier.width(6.dp))
                         Text(if (driverNameText.isNotBlank()) "Call ${driverNameText.trim()}" else "Call driver")
                     }
@@ -366,26 +389,39 @@ fun CarDetailSheet(
                                 if (it.length == 10) "91$it" else it
                             }
                             val url = "https://wa.me/$cleanPhone"
-                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }
+                            context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
                         },
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Icon(Icons.AutoMirrored.Rounded.Chat, contentDescription = "WhatsApp driver", modifier = Modifier.size(16.dp))
+                        Icon(
+                            Icons.AutoMirrored.Rounded.Chat,
+                            contentDescription = "WhatsApp driver",
+                            modifier = Modifier.size(16.dp)
+                        )
                     }
                 }
             }
 
             // Job type & Customer type
             SectionLabel("Job")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 JobType.entries.forEach { type ->
                     ExpressivePill(type.label, car.type == type, { onSetJobType(type) })
                 }
             }
             Spacer(Modifier.height(6.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 CustomerType.entries.forEach { cust ->
-                    ExpressivePill(cust.label, car.customerType == cust, { onSetCustomerType(cust) })
+                    ExpressivePill(
+                        cust.label,
+                        car.customerType == cust,
+                        { onSetCustomerType(cust) })
                 }
                 if (car.customerType == CustomerType.WALK_IN) {
                     ExpressivePill(
@@ -401,7 +437,10 @@ fun CarDetailSheet(
                 enter = expandVertically(motion.defaultSpatialSpec()) + fadeIn(motion.fastEffectsSpec()),
                 exit = shrinkVertically(motion.defaultSpatialSpec()) + fadeOut(motion.fastEffectsSpec())
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 10.dp)) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(top = 10.dp)
+                ) {
                     if (savedDrivers.isNotEmpty()) {
                         Text(
                             text = "Quick select saved driver",
@@ -413,8 +452,9 @@ fun CarDetailSheet(
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             savedDrivers.take(6).forEach { driver ->
-                                val isSelected = driverNameText.trim().equals(driver.name, ignoreCase = true) &&
-                                    driverPhoneText.trim() == driver.phone
+                                val isSelected =
+                                    driverNameText.trim().equals(driver.name, ignoreCase = true) &&
+                                            driverPhoneText.trim() == driver.phone
                                 Surface(
                                     onClick = {
                                         driverNameText = driver.name
@@ -424,10 +464,16 @@ fun CarDetailSheet(
                                     shape = RoundedCornerShape(16.dp),
                                     color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
                                     contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                                    border = BorderStroke(1.dp, if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                    )
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                        modifier = Modifier.padding(
+                                            horizontal = 8.dp,
+                                            vertical = 5.dp
+                                        ),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
@@ -559,7 +605,10 @@ fun CarDetailSheet(
 
             // Fuel level
             SectionLabel("Fuel level at intake")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 FuelLevel.entries.filter { it != FuelLevel.NONE }.forEach { level ->
                     ExpressivePill(level.label, car.fuelLevel == level, { onSetFuelLevel(level) })
                 }
@@ -578,7 +627,10 @@ fun CarDetailSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         Icon(
                             Icons.Rounded.Schedule,
                             contentDescription = null,
@@ -586,7 +638,8 @@ fun CarDetailSheet(
                             else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = car.promisedAt?.let { TimeFormatter.dateTimeShort(it) } ?: "Not set",
+                            text = car.promisedAt?.let { TimeFormatter.dateTimeShort(it) }
+                                ?: "Not set",
                             style = MaterialTheme.typography.titleSmall,
                             color = if (WorkflowEngine.isLate(car, nowMillis)) semantic.lateAlert
                             else MaterialTheme.colorScheme.onSurface
@@ -601,7 +654,10 @@ fun CarDetailSheet(
                 }
             }
             Spacer(Modifier.height(6.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 ExpressivePill("+2h", false, { onSetPromisedAt(nowMillis + 2 * 3_600_000L) })
                 ExpressivePill("+4h", false, { onSetPromisedAt(nowMillis + 4 * 3_600_000L) })
                 ExpressivePill("Today 5 PM", false, { onSetPromisedAt(todayAtHour(17, 0)) })
@@ -638,7 +694,10 @@ fun CarDetailSheet(
                 )
             }
             Spacer(Modifier.height(6.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 PaymentMode.entries.filter { it != PaymentMode.NONE }.forEach { mode ->
                     ExpressivePill(mode.label, car.paymentMode == mode, { onSetPaymentMode(mode) })
                 }
@@ -646,7 +705,10 @@ fun CarDetailSheet(
 
             // Place selector
             SectionLabel("Place now")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 WorkshopPlace.entries.forEach { place ->
                     ExpressivePill(place.label, car.place == place, { onMovePlace(place) })
                 }
@@ -658,7 +720,8 @@ fun CarDetailSheet(
                 WorkflowStep.entries.forEach { step ->
                     val ts = car.steps.timestampFor(step)
                     val done = ts != null
-                    val isNext = !done && step == next.nextStepKey && next.section == com.raye.servicedesk.domain.model.BoardSection.NEEDS_ME
+                    val isNext =
+                        !done && step == next.nextStepKey && next.section == com.raye.servicedesk.domain.model.BoardSection.NEEDS_ME
 
                     val borderColor by animateColorAsState(
                         targetValue = when {
@@ -765,7 +828,12 @@ fun CarDetailSheet(
                                         }
                                     }
                                     Text(
-                                        text = "${item.status.label} · ${TimeFormatter.ago(item.updatedAt, nowMillis)}",
+                                        text = "${item.status.label} · ${
+                                            TimeFormatter.ago(
+                                                item.updatedAt,
+                                                nowMillis
+                                            )
+                                        }",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -898,7 +966,8 @@ fun CarDetailSheet(
     }
 
     if (showDatePicker) {
-        val dpState = rememberDatePickerState(initialSelectedDateMillis = car.promisedAt ?: nowMillis)
+        val dpState =
+            rememberDatePickerState(initialSelectedDateMillis = car.promisedAt ?: nowMillis)
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
@@ -919,7 +988,8 @@ fun CarDetailSheet(
     }
 
     if (showTimePicker) {
-        val baseCal = Calendar.getInstance().apply { timeInMillis = car.promisedAt ?: (nowMillis + 3_600_000L) }
+        val baseCal = Calendar.getInstance()
+            .apply { timeInMillis = car.promisedAt ?: (nowMillis + 3_600_000L) }
         val tpState = rememberTimePickerState(
             initialHour = baseCal.get(Calendar.HOUR_OF_DAY),
             initialMinute = baseCal.get(Calendar.MINUTE),
@@ -939,7 +1009,10 @@ fun CarDetailSheet(
                     Spacer(Modifier.height(14.dp))
                     TimePicker(state = tpState)
                     Spacer(Modifier.height(10.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
                         TextButton(onClick = { showTimePicker = false }) { Text("Cancel") }
                         Button(
                             onClick = {
