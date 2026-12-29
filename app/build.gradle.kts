@@ -15,11 +15,20 @@ android {
     defaultConfig {
         applicationId = "com.raye.servicedesk"
         minSdk = 24
-        targetSdk = 37
-        versionCode = 1
+        targetSdk = 34
+        versionCode = 4
         versionName = "2.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        create("release") {
+            storeFile = file("$rootDir/release.keystore")
+            storePassword = (project.findProperty("RELEASE_STORE_PASSWORD") as? String) ?: ""
+            keyAlias = (project.findProperty("RELEASE_KEY_ALIAS") as? String) ?: "release"
+            keyPassword = (project.findProperty("RELEASE_KEY_PASSWORD") as? String) ?: ""
+        }
     }
 
     buildTypes {
@@ -28,8 +37,13 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
         release {
-            isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+            signingConfig = signingConfigs.getByName("release")
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
