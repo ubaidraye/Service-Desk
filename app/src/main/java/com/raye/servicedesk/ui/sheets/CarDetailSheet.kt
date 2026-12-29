@@ -81,6 +81,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.core.net.toUri
 import com.raye.servicedesk.domain.model.AdditionalWorkStatus
 import com.raye.servicedesk.domain.model.CustomerType
+import com.raye.servicedesk.domain.model.DriverRecord
 import com.raye.servicedesk.domain.model.FuelLevel
 import com.raye.servicedesk.domain.model.JobType
 import com.raye.servicedesk.domain.model.PaymentMode
@@ -103,6 +104,7 @@ import kotlin.time.Duration.Companion.milliseconds
 fun CarDetailSheet(
     car: ServiceCar,
     nowMillis: Long,
+    savedDrivers: List<DriverRecord> = emptyList(),
     onSetJobType: (JobType) -> Unit,
     onSetCustomerType: (CustomerType) -> Unit,
     onSetCustomerWaiting: (Boolean) -> Unit,
@@ -399,34 +401,77 @@ fun CarDetailSheet(
                 enter = expandVertically(motion.defaultSpatialSpec()) + fadeIn(motion.fastEffectsSpec()),
                 exit = shrinkVertically(motion.defaultSpatialSpec()) + fadeOut(motion.fastEffectsSpec())
             ) {
-                Row(
-                    modifier = Modifier.padding(top = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedTextField(
-                        value = driverNameText,
-                        onValueChange = { v ->
-                            driverNameText = v
-                            hasPendingTextEdits = true
-                        },
-                        label = { Text("Driver name") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = driverPhoneText,
-                        onValueChange = { v ->
-                            driverPhoneText = v
-                            hasPendingTextEdits = true
-                        },
-                        label = { Text("Driver phone") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.weight(1f)
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 10.dp)) {
+                    if (savedDrivers.isNotEmpty()) {
+                        Text(
+                            text = "Quick select saved driver",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            savedDrivers.take(6).forEach { driver ->
+                                val isSelected = driverNameText.trim().equals(driver.name, ignoreCase = true) &&
+                                    driverPhoneText.trim() == driver.phone
+                                Surface(
+                                    onClick = {
+                                        driverNameText = driver.name
+                                        driverPhoneText = driver.phone
+                                        hasPendingTextEdits = true
+                                    },
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                    border = BorderStroke(1.dp, if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.LocalShipping,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                        Text(
+                                            text = driver.displayName,
+                                            fontSize = 11.sp,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = driverNameText,
+                            onValueChange = { v ->
+                                driverNameText = v
+                                hasPendingTextEdits = true
+                            },
+                            label = { Text("Driver name") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = driverPhoneText,
+                            onValueChange = { v ->
+                                driverPhoneText = v
+                                hasPendingTextEdits = true
+                            },
+                            label = { Text("Driver phone") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
 

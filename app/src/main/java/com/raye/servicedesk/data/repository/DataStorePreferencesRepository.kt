@@ -8,12 +8,15 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.raye.servicedesk.domain.model.AppPreferences
 import com.raye.servicedesk.domain.model.BoardSection
 import com.raye.servicedesk.domain.model.CardDensity
+import com.raye.servicedesk.domain.model.DriverRecord
 import com.raye.servicedesk.domain.model.ThemeMode
 import com.raye.servicedesk.domain.model.ThemePreset
 import com.raye.servicedesk.domain.repository.PreferencesRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -24,6 +27,11 @@ class DataStorePreferencesRepository @Inject constructor(
     @param:ApplicationContext private val context: Context
 ) : PreferencesRepository {
 
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
+
     private object Keys {
         val THEME_PRESET = stringPreferencesKey("theme_preset")
         val THEME_MODE = stringPreferencesKey("theme_mode")
@@ -31,9 +39,14 @@ class DataStorePreferencesRepository @Inject constructor(
         val EXPRESSIVE_MOTION = booleanPreferencesKey("expressive_motion")
         val ACTIVE_TAB = stringPreferencesKey("active_tab")
         val SHOW_QUICK_ACTIONS = booleanPreferencesKey("show_quick_actions")
+        val SAVED_DRIVERS = stringPreferencesKey("saved_drivers")
     }
 
     override val preferences: Flow<AppPreferences> = context.serviceDeskDataStore.data.map { prefs ->
+        val drivers = prefs[Keys.SAVED_DRIVERS]?.let { raw ->
+            runCatching { json.decodeFromString<List<DriverRecord>>(raw) }.getOrDefault(emptyList())
+        } ?: emptyList()
+
         AppPreferences(
             themePreset = prefs[Keys.THEME_PRESET]
                 ?.let { name -> ThemePreset.entries.firstOrNull { it.name == name } }
@@ -48,7 +61,8 @@ class DataStorePreferencesRepository @Inject constructor(
             activeTab = prefs[Keys.ACTIVE_TAB]
                 ?.let { code -> BoardSection.entries.firstOrNull { it.code == code } }
                 ?: BoardSection.NEEDS_ME,
-            showQuickActionsOnCard = prefs[Keys.SHOW_QUICK_ACTIONS] ?: true
+            showQuickActionsOnCard = prefs[Keys.SHOW_QUICK_ACTIONS] ?: true,
+            savedDrivers = drivers
         )
     }
 
@@ -74,5 +88,38 @@ class DataStorePreferencesRepository @Inject constructor(
 
     override suspend fun setShowQuickActions(show: Boolean) {
         context.serviceDeskDataStore.edit { it[Keys.SHOW_QUICK_ACTIONS] = show }
+    }
+
+    override suspend fun saveDriver(name: String, phone: String) {
+        val cleanName = name.trim()
+        val cleanPhone = phone.trim()
+        if (cleanName.isEmpty() && cleanPhone.isEmpty()) return
+        context.serviceDeskDataStore.edit { prefs ->
+            val existing = prefs[Keys.SAVED_DRIVERS]?.let { raw ->
+                runCatching { json.decodeFromString<List<DriverRecord>>(raw) }.getOrDefault(emptyList())
+            } ?: emptyList()
+
+            val updated = (existing.filterNot {
+                (cleanName.isNotEmpty() && it.name.equals(cleanName, ignoreCase = true)) ||
+                (cleanPhone.isNotEmpty() && it.phone == cleanPhone)
+            } + DriverRecord(cleanName, cleanPhone)).distinct()
+
+            prefs[Keys.SAVED_DRIVERS] = json.encodeToString(updated)
+        }
+    }
+
+    override suspend fun removeDriver(name: String, phone: String) {
+        val cleanName = name.trim()
+        val cleanPhone = phone.trim()
+        context.serviceDeskDataStore.edit { prefs ->
+            val existing = prefs[Keys.SAVED_DRIVERS]?.let { raw ->
+                runCatching { json.decodeFromString<List<DriverRecord>>(raw) }.getOrDefault(emptyList())
+            } ?: emptyList()
+
+            val updated = existing.filterNot {
+                it.name.equals(cleanName, ignoreCase = true) && it.phone == cleanPhone
+            }
+            prefs[Keys.SAVED_DRIVERS] = json.encodeToString(updated)
+        }
     }
 }

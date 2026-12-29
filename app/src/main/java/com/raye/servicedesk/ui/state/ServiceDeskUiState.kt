@@ -3,6 +3,7 @@ package com.raye.servicedesk.ui.state
 import com.raye.servicedesk.domain.model.AppPreferences
 import com.raye.servicedesk.domain.model.BoardSection
 import com.raye.servicedesk.domain.model.CustomerType
+import com.raye.servicedesk.domain.model.DriverRecord
 import com.raye.servicedesk.domain.model.FilterState
 import com.raye.servicedesk.domain.model.ServiceCar
 import com.raye.servicedesk.domain.model.WorkshopStats
@@ -85,7 +86,8 @@ data class ServiceDeskUiState(
     val toast: ToastMessage? = null,
     val nowMillis: Long = System.currentTimeMillis(),
     val hasSamples: Boolean = false,
-    val isLoading: Boolean = true
+    val isLoading: Boolean = true,
+    val allDrivers: List<DriverRecord> = emptyList()
 ) {
     val detailCar: ServiceCar?
         get() = (activeSheet as? ActiveSheet.CarDetail)?.let { sheet ->

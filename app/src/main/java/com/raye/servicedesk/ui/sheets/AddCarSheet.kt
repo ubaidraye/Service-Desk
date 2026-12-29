@@ -74,6 +74,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.raye.servicedesk.domain.model.BoardSection
 import com.raye.servicedesk.domain.model.CarCatalog
 import com.raye.servicedesk.domain.model.CustomerType
+import com.raye.servicedesk.domain.model.DriverRecord
 import com.raye.servicedesk.domain.model.ServiceCar
 import com.raye.servicedesk.domain.usecase.WorkflowEngine
 import com.raye.servicedesk.ui.components.NumberPlateBadge
@@ -85,6 +86,7 @@ import com.raye.servicedesk.ui.theme.ServiceDeskThemeTokens
 fun AddCarIslandDialog(
     wizard: AddCarWizardState,
     existingCars: List<ServiceCar>,
+    savedDrivers: List<DriverRecord> = emptyList(),
     onUpdateWizard: ((AddCarWizardState) -> AddCarWizardState) -> Unit,
     onNext: () -> Unit,
     onBack: () -> Unit,
@@ -304,6 +306,64 @@ fun AddCarIslandDialog(
                                         exit = shrinkVertically(motion.defaultSpatialSpec()) + fadeOut(motion.fastEffectsSpec())
                                     ) {
                                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            if (savedDrivers.isNotEmpty()) {
+                                                Text(
+                                                    text = "Quick select saved driver",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                                FlowRow(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                                ) {
+                                                    val filteredDrivers = remember(savedDrivers, wizard.driverName, wizard.driverPhone) {
+                                                        val qName = wizard.driverName.trim().lowercase()
+                                                        val qPhone = wizard.driverPhone.trim()
+                                                        if (qName.isEmpty() && qPhone.isEmpty()) savedDrivers
+                                                        else savedDrivers.filter {
+                                                            (qName.isNotEmpty() && it.name.lowercase().contains(qName)) ||
+                                                            (qPhone.isNotEmpty() && it.phone.contains(qPhone))
+                                                        }
+                                                    }
+                                                    filteredDrivers.take(6).forEach { driver ->
+                                                        val isSelected = wizard.driverName.trim().equals(driver.name, ignoreCase = true) &&
+                                                            wizard.driverPhone.trim() == driver.phone
+                                                        Surface(
+                                                            onClick = {
+                                                                onUpdateWizard {
+                                                                    it.copy(
+                                                                        driverName = driver.name,
+                                                                        driverPhone = driver.phone
+                                                                    )
+                                                                }
+                                                            },
+                                                            shape = RoundedCornerShape(20.dp),
+                                                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                            contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                                            border = BorderStroke(1.dp, if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)
+                                                        ) {
+                                                            Row(
+                                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                                                verticalAlignment = Alignment.CenterVertically,
+                                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                            ) {
+                                                                Icon(
+                                                                    Icons.Rounded.LocalShipping,
+                                                                    contentDescription = null,
+                                                                    modifier = Modifier.size(14.dp),
+                                                                    tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                                                )
+                                                                Text(
+                                                                    text = driver.displayName,
+                                                                    fontSize = 12.sp,
+                                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
                                             OutlinedTextField(
                                                 value = wizard.driverName,
                                                 onValueChange = { v -> onUpdateWizard { it.copy(driverName = v) } },

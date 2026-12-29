@@ -15,4 +15,6 @@ interface PreferencesRepository {
     suspend fun setUseExpressiveMotion(enabled: Boolean)
     suspend fun setActiveTab(section: BoardSection)
     suspend fun setShowQuickActions(show: Boolean)
+    suspend fun saveDriver(name: String, phone: String)
+    suspend fun removeDriver(name: String, phone: String)
 }

@@ -10,6 +10,7 @@ import com.raye.servicedesk.domain.model.CarAction
 import com.raye.servicedesk.domain.model.CardDensity
 import com.raye.servicedesk.domain.model.CustomerType
 import com.raye.servicedesk.domain.model.DaysFilter
+import com.raye.servicedesk.domain.model.DriverRecord
 import com.raye.servicedesk.domain.model.FilterState
 import com.raye.servicedesk.domain.model.FuelLevel
 import com.raye.servicedesk.domain.model.JobType
@@ -161,6 +162,13 @@ class ServiceDeskViewModel @Inject constructor(
         prefsRepository.preferences,
         uiControls
     ) { board, prefs, controls ->
+        val carDrivers = board.allCars
+            .filter { it.customerType == CustomerType.PND && (it.driverName.isNotBlank() || it.driverPhone.isNotBlank()) }
+            .map { DriverRecord(it.driverName.trim(), it.driverPhone.trim()) }
+        val combinedDrivers = (carDrivers + prefs.savedDrivers)
+            .filter { it.isValid }
+            .distinctBy { "${it.name.lowercase()}_${it.phone}" }
+
         ServiceDeskUiState(
             allCars = board.allCars,
             filteredCars = board.filteredCars,
@@ -177,7 +185,8 @@ class ServiceDeskViewModel @Inject constructor(
             toast = controls.toast,
             nowMillis = board.nowMillis,
             hasSamples = board.hasSamples,
-            isLoading = false
+            isLoading = false,
+            allDrivers = combinedDrivers
         )
     }.stateIn(
         scope = viewModelScope,
@@ -315,11 +324,27 @@ class ServiceDeskViewModel @Inject constructor(
                     locationHistory = listOf(PlaceMove(WorkshopPlace.G, now))
                 )
                 carRepository.upsert(car)
+                if (resolvedCustomerType == CustomerType.PND && (car.driverName.isNotBlank() || car.driverPhone.isNotBlank())) {
+                    prefsRepository.saveDriver(car.driverName, car.driverPhone)
+                }
                 searchQuery.value = ""
                 activeSheet.value = ActiveSheet.None
                 prefsRepository.setActiveTab(BoardSection.NEEDS_ME)
                 showToast("${WorkflowEngine.formatPlate(plate)} added · $vid")
             }
+        }
+    }
+
+    // ---------- Driver Directory Management ----------
+    fun saveDriver(name: String, phone: String) {
+        viewModelScope.launch {
+            prefsRepository.saveDriver(name, phone)
+        }
+    }
+
+    fun removeDriver(name: String, phone: String) {
+        viewModelScope.launch {
+            prefsRepository.removeDriver(name, phone)
         }
     }
 
@@ -369,7 +394,11 @@ class ServiceDeskViewModel @Inject constructor(
             carMutationMutex.withLock {
                 val all = if (recordUndo) snapshotAndGet() else carRepository.getAllCars()
                 val target = all.firstOrNull { it.id == carId } ?: return@withLock
-                carRepository.upsert(transform(target))
+                val updated = transform(target)
+                if (updated.customerType == CustomerType.PND && (updated.driverName.isNotBlank() || updated.driverPhone.isNotBlank())) {
+                    prefsRepository.saveDriver(updated.driverName, updated.driverPhone)
+                }
+                carRepository.upsert(updated)
             }
         }
     }

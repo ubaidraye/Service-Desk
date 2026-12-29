@@ -415,6 +415,7 @@ fun ServiceDeskScreen(
         is ActiveSheet.AddCar -> AddCarIslandDialog(
             wizard = sheet.wizard,
             existingCars = state.allCars,
+            savedDrivers = state.allDrivers,
             onUpdateWizard = viewModel::updateAddWizard,
             onNext = viewModel::submitAddWizardStep,
             onBack = viewModel::previousAddWizardStep,
@@ -424,6 +425,7 @@ fun ServiceDeskScreen(
             CarDetailSheet(
                 car = car,
                 nowMillis = state.nowMillis,
+                savedDrivers = state.allDrivers,
                 onSetJobType = { viewModel.setJobType(car.id, it) },
                 onSetCustomerType = { viewModel.setCustomerType(car.id, it) },
                 onSetCustomerWaiting = { viewModel.setCustomerWaiting(car.id, it) },

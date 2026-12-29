@@ -30,5 +30,6 @@ data class AppPreferences(
     val cardDensity: CardDensity = CardDensity.HERO,
     val useExpressiveMotion: Boolean = true,
     val activeTab: BoardSection = BoardSection.NEEDS_ME,
-    val showQuickActionsOnCard: Boolean = true
+    val showQuickActionsOnCard: Boolean = true,
+    val savedDrivers: List<DriverRecord> = emptyList()
 )
